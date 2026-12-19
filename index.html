@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="data:,"><title>DentAI · Paired radiographs</title>
+<link rel="stylesheet" href="style.css?v=7">
+<header><div><b>DA</b> DentAI <span> / &nbsp; Implant review</span></div><div class="actions"><button id="directory">Patients</button><button id="newCase">＋ New patient</button></div></header>
+<dialog id="registry">
+<div class="bar"><strong>Patient register</strong><button data-close>Close</button></div>
+<input id="search" type="search" placeholder="Search name, code or study group" aria-label="Search patients">
+<div id="list"></div>
+<div class="bar"><button id="addCase">＋ New patient</button><button id="csv">Confirmed readings ↓ CSV</button></div>
+</dialog>
+<dialog id="profile">
+<form id="profileForm">
+<div class="bar"><strong id="profileTitle">New patient</strong><button type="button" data-close>Cancel</button></div>
+<p class="notice">Use coded, de-identified research data only. Records stay in this browser profile and are visible to others using it.</p><label>Patient code<input name="code" maxlength="32" required pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" title="Start with a letter or number. Use letters, numbers, dots, underscores or hyphens."></label>
+<label>De-identified alias<input name="name" maxlength="90" required></label>
+<label>Study group<select name="study"><option value="">Unassigned</option><option>Simvastatin</option><option>Melatonin</option></select></label>
+<p role="alert"></p><button>Save patient</button>
+</form></dialog>
+<dialog id="upload"><form id="uploadForm">
+<div class="bar"><strong>Add radiographs</strong><button type="button" data-close>Cancel</button></div>
+<h3 id="owner"></h3>
+<label>Series<select name="number"><option value="1">Set 1</option><option value="2">Set 2</option></select></label>
+<div class="params"><label>FDI tooth<input name="tooth" inputmode="numeric" pattern="[1-4][1-8]" maxlength="2" placeholder="35" required></label>
+<label>Implant length (mm)<input name="length" type="number" step="any" min="0.01" max="100" required></label></div>
+<label>Visit<select name="visit"><option value="-1">Identify visits from filenames</option></select></label>
+<label>One image per visit · PDF, PNG, JPEG, BMP or ZIP<input name="files" type="file" multiple required accept=".zip,.pdf,.png,.jpg,.jpeg,.bmp"></label>
+<small>Use names such as preop, imdt, one week, one month and three months. For other filenames select one visit and one file.</small>
+<p role="alert"></p><button>Import and run YOLOv8</button>
+</form></dialog>
+<div id="welcome" hidden>
+<div class="eyebrow">DENTAI &nbsp; / &nbsp; RESEARCH WORKSPACE</div>
+<h1>Compare implant radiographs</h1>
+<p>Review two series of five visits, inspect implant candidates and measure bone levels side by side.</p>
+<div class="actions"><button id="begin">＋ Create patient</button><button id="demo">Try synthetic X-rays</button></div>
+<div id="welcomeMsg" role="status"></div>
+<div class="privacy"><strong>On this device</strong><p>Files are processed and saved in this browser profile. Anyone using the same profile can access them. Clearing site data removes saved records. Use de-identified data only.</p><small>Experimental research tool · No clinical validation</small></div>
+</div>
+<main hidden>
+<div class="bar">
+<div><div class="eyebrow" id="identity"></div><h1 id="patient">Select a patient</h1></div>
+<div class="actions"><button id="toggle" aria-pressed="true">✓ YOLOv8 boxes</button><button id="printPair">Print / PDF</button><button id="editProfile">Edit patient</button><button id="saveReview" disabled>Saved</button><button id="import" disabled>＋ Add X-rays</button></div>
+</div>
+<div id="status" role="status">Loading local radiographs…</div>
+<div id="compare" hidden>
+<div class="bar tools">
+<strong>Side-by-side review</strong>
+<div class="actions">
+<label><input type="checkbox" id="linked" checked> Link zoom &amp; pan</label>
+<button id="lines" aria-pressed="true">✓ Platform</button><button id="focus">Focus implants</button>
+<button id="reset">Fit both</button>
+<button id="wide">Full screen</button>
+</div>
+</div>
+<div id="panels"></div>
+<div id="difference"></div>
+<div class="guide">White line = platform · Red points = estimated crest levels · Positive values point toward the apex. Verify all landmarks before use.<br>Scroll over an image to zoom · Drag to pan · Double-click to fit · Left and right refer to screen position</div>
+</div>
+<template id="pane">
+<article>
+<div class="paneltop"><b></b><select></select><button class="expand" title="Open single image">↗</button></div>
+<div class="view"><img draggable="false"><svg aria-label="Platform and crest estimates"></svg></div>
+<div class="readings">
+<div class="result"></div>
+<div class="metrics"></div>
+<div class="review"></div>
+<details><summary>Adjust landmarks &amp; calibration</summary>
+<div class="params">
+<label>FDI tooth<input class="tooth" maxlength="2" inputmode="numeric"></label>
+<label>Length (mm)<input class="length" type="number" min="0.1" step="0.1" max="100"></label>
+<label>Mesial on<select class="orientation"><option value="left">Left</option><option value="right">Right</option></select></label>
+</div>
+<div class="editrow"><select class="target" aria-label="Landmark to place"><option value="">Pan image</option><option value="0">1 · Left platform edge</option><option value="1">2 · Right platform edge</option><option value="2">3 · Implant apex</option><option value="3">4 · Left bone contact</option><option value="4">5 · Right bone contact</option></select>
+<button class="restore">Undo edits</button></div>
+<p>Choose a landmark and click its position on the X-ray. Check the tooth, image orientation, implant length and all five points.</p>
+<button class="verify">Confirm landmarks</button>
+</details>
+<details class="stability">
+<summary>Reading stability · <strong class="percent"></strong></summary>
+<p class="explain"></p>
+</details>
+<details class="accuracy">
+<summary>Reference check · <span class="accuracyStatus">Optional</span></summary>
+<p>Enter independent reference levels for this tooth and visit. Use the same platform and sign convention, positive toward the apex.</p>
+<div class="params">
+<label>Mesial (mm)<input class="refM" type="number" step="any" placeholder="Reference"></label>
+<label>Distal (mm)<input class="refD" type="number" step="any" placeholder="Reference"></label>
+</div>
+<output class="errors" aria-live="polite"></output>
+<p>Smaller errors indicate closer agreement. This comparison applies to this image only.</p>
+<button class="clearRefs">Clear references</button>
+</details>
+</div>
+<div class="info"><strong></strong><span></span></div>
+<div class="controls">
+<button class="less" title="Zoom out">−</button><button class="scale" title="Fit image"></button><button class="more" title="Zoom in">+</button>
+<label>Brightness<input type="range" min="40" max="200" value="100"></label>
+<label>Contrast<input type="range" min="40" max="250" value="100"></label>
+<button class="clear" title="Reset brightness and contrast">Reset</button>
+</div>
+</article>
+</template>
+<section><h2>Set 1 <span id="first"></span></h2><div id="row1" class="grid"></div></section>
+<section><h2>Set 2 <span id="second"></span></h2><div id="row2" class="grid"></div></section>
+<footer><button id="removeCase">Delete local patient</button> &nbsp; Saved in this browser profile only. Use de-identified files.<br>Experimental YOLOv8n · Synthetic training · Minimum score 0.50<br>Visit labels come from filenames. Check each box against the original before use. No detection does not rule out an implant.</footer>
+</main>
+<dialog id="zoom">
+<div class="bar"><strong id="filename"></strong><button id="close">Close ×</button></div>
+<img id="large" alt="Selected radiograph">
+<div class="bar"><button id="prev">← Previous</button><button id="swap">Show original</button><a id="save" download>Download PNG</a><button id="next">Next →</button></div>
+</dialog>
+<script src="fflate.js"></script>
+<script src="ort.wasm.min.js"></script>
+<script src="analysis.js"></script>
+<script src="storage.js"></script>
+<script src="readings.js?v=7"></script>
+<script src="register.js?v=7"></script>
+<script src="series.js?v=7"></script>
+</html>
