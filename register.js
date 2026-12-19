@@ -65,7 +65,7 @@ function showList(){
     const button=document.createElement('button');
     const title=document.createElement('strong'),meta=document.createElement('span');
     title.textContent=patient.code+'  ·  '+patient.name;
-    meta.textContent=(patient.study||'No group')+'  ·  '+patient.count+'/10 X-rays';
+    meta.textContent=(patient.study||'No group')+'  ·  '+patient.count+' X-rays';
     button.append(title,meta);
     if(patient.id===state?.id)button.className='active';
     button.onclick=async()=>{
@@ -108,7 +108,7 @@ function showDetails(record){
   fact('Study group',record.study||'Unassigned');
   const time=typeof record.updated==='number'?record.updated:record.updated.replace(' ','T')+'Z';
   fact('Last updated',new Date(time).toLocaleString());
-  for(const [i,rows] of [record.first,record.second].entries()){
+  for(const [i,rows] of setsOf(record).entries()){
     const items=rows.map(r=>{
       const mark=record.review.marks?.[r.hash];
       const tooth=mark?.tooth??r.site,length=mark?.length??r.length;
@@ -144,15 +144,19 @@ async function profile(edit,target=state){
   $('profile').showModal();
 }
 async function openUpload(number){
-  if(!state||!await persist())return;
+  if(!state||state.sample||!await persist())return;
   const f=$('uploadForm');
   f.reset();
   $('owner').textContent=state.code+' · '+state.patient;
-  f.elements.number.options[0].disabled=state.first.length===5;
-  f.elements.number.options[1].disabled=state.second.length===5;
+  const sets=setsOf(state);
+  f.elements.number.replaceChildren(...[...sets,[]].map((rows,i)=>{
+    const opt=new Option('Set '+(i+1)+(i===sets.length?' (new)':''),i+1);
+    opt.disabled=rows.length>=5;
+    return opt;
+  }));
   f.elements.number.value=number;
   f.elements.number.onchange=()=>{
-    const rows=f.elements.number.value==='1'?state.first:state.second;
+    const rows=sets[Number(f.elements.number.value)-1]||[];
     f.elements.tooth.value=rows[0]?.site||'';
     f.elements.length.value=rows[0]?.length||'';
     f.elements.visit.value='-1';
@@ -200,7 +204,8 @@ async function startRegister(){
   $('search').oninput=showList;
   $('newCase').onclick=$('addCase').onclick=()=>profile(false);
   $('editProfile').onclick=()=>profile(true);
-  $('import').onclick=()=>openUpload(state.first.length<5?1:2);
+  $('moreSets').onclick=()=>openUpload(setsOf(state).length+1);
+  $('import').onclick=()=>openUpload(setsOf(state).findIndex(rows=>rows.length<5)+1||setsOf(state).length+1);
   labels.forEach((label,i)=>$('uploadForm').elements.visit.add(new Option(label,i)));
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
   submitForm($('profileForm'),async data=>{
@@ -226,3 +231,5 @@ async function startRegister(){
     else $('welcome').hidden=false;
   }catch(err){$('welcome').hidden=false;$('welcomeMsg').textContent=err.message;}
 }
+
+document.getElementById('howTo').onclick=()=>$('dataGuide').showModal();

@@ -1,7 +1,9 @@
 const $ = id => document.getElementById(id);
 const labels = ['Preoperative','Immediate post-op','1 week','1 month','3 months','6 months'];
 let state, boxes=false, selected=0, enlarged=true;
-const all=()=>[...state.first,...state.second];
+const setsOf=p=>[p.first,p.second,...(p.extra||[])];
+const all=()=>setsOf(state).flat();
+const setNumber=r=>setsOf(state).findIndex(rows=>rows.includes(r))+1;
 function status(text,error=false){
   $('status').textContent=text;
   $('status').classList.toggle('error',error);
@@ -16,22 +18,30 @@ function draw(){
   $('identity').textContent=state.sample?'SYNTHETIC X-RAYS   /   PRACTICE ONLY':'PATIENT '+state.code+'   /   '+(state.study||'No group');
   $('compare').hidden=!all().length;
   if(all().length)setupComparison();
-  $('import').disabled=all().length===10;
+  $('import').disabled=false;
+  $('moreSets').hidden=!!state.sample;
+  document.querySelectorAll('section.extraSet').forEach(el=>el.remove());
   $('editProfile').disabled=false;
   $('patient').textContent=state.patient;
   $('toggle').textContent=(boxes?'✓ ':'')+'YOLOv8 boxes';
   $('toggle').setAttribute('aria-pressed',boxes);
-  $('import').textContent=all().length===10?'Both sets full':'＋ Add X-rays';
+  $('import').textContent='＋ Add X-rays';
   const total=all().length;
   const found=all().filter(r=>r.boxes.length).length;
-  status(total+' / 10 X-rays loaded  ·  '+found+' with implant candidates  ·  Select an image to inspect');
+  status(total+' / '+(setsOf(state).length*5)+' X-rays loaded  ·  '+found+' with implant candidates  ·  Select an image to inspect');
   if(state.sample){
     $('row1').replaceChildren();$('row2').replaceChildren();
     status('Practice on two synthetic images. Changes are temporary and excluded from patient exports.');
     return;
   }
-  for(const [j,key] of ['first','second'].entries()){
-    const series=state[key];
+  for(const [j,series] of setsOf(state).entries()){
+    const key=['first','second'][j]||'set'+(j+1);
+    if(j>=2){
+      const section=document.createElement('section');
+      section.className='extraSet';
+      section.innerHTML='<h2>Set '+(j+1)+' <span id="'+key+'"></span></h2><div class="grid" id="row'+(j+1)+'"></div>';
+      document.querySelector('main footer').before(section);
+    }
     const sites=[...new Set(series.map(x=>x.site).filter(Boolean))];
     $(key).textContent=(sites.length?'Site '+sites.join(', ')+'   ·   ':'')+series.length+' / 5';
     const row=$('row'+(j+1));
@@ -55,7 +65,7 @@ function draw(){
         stability.className='tileStability';
         stability.textContent='Reading stability · '+stabilityText(r);
         tile.append(im,title,score,stability);
-        tile.onclick=()=>{selected=(j?state.first.length:0)+i;enlarged=boxes;inspect();$('zoom').showModal();};
+        tile.onclick=()=>{selected=all().indexOf(r);enlarged=boxes;inspect();$('zoom').showModal();};
       }
       row.append(tile);
     }
@@ -65,7 +75,7 @@ function inspect(){
   const items=all();
   selected=(selected+items.length)%items.length;
   const r=items[selected];
-  $('filename').textContent='Set '+(selected<state.first.length?1:2)+'  /  '+r.name;
+  $('filename').textContent='Set '+setNumber(r)+'  /  '+r.name;
   $('large').src=$('save').href=imageSource(r,enlarged);
   $('save').download='IOPA-'+(selected+1)+(enlarged?'-YOLO':'-original')+'.png';
   $('swap').textContent=enlarged?'Show original':'Show YOLOv8';
@@ -187,7 +197,7 @@ function createPane(side,index){
 function setupComparison(){
   comparison.hidden=false;
   if(!panes.length){
-    const first=state.first.length?state.first:state.second;
+    const first=setsOf(state).find(rows=>rows.length);
     const left=Math.max(0,first.findIndex(r=>r.stage===1));
     const match=state.second.findIndex(r=>r.stage===first[left].stage);
     const right=state.first.length&&match>=0?state.first.length+match:all().length-1;
@@ -195,7 +205,7 @@ function setupComparison(){
   }
   for(const p of panes){
     p.select.replaceChildren(...all().map((r,i)=>new Option(
-      'Set '+(i<state.first.length?1:2)+(r.site?' · Site '+r.site:'')+' · '+(labels[r.stage]||r.name),i)));
+      'Set '+setNumber(r)+(r.site?' · Site '+r.site:'')+' · '+(labels[r.stage]||r.name),i)));
     showImage(p);
   }
 }

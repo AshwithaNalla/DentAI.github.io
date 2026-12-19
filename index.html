@@ -5,7 +5,28 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI · Paired radiographs</title>
 <link rel="stylesheet" href="style.css?v=11">
-<header><div><b>DA</b> DentAI <span> / &nbsp; Implant review</span></div><div class="actions"><button id="sample">Sample X-rays</button><button id="directory">Patients</button><button id="newCase">＋ New patient</button></div></header>
+<header><div><b>DA</b> DentAI <span> / &nbsp; Implant review</span></div><div class="actions"><button id="howTo">How to add data</button><button id="sample">Sample X-rays</button><button id="directory">Patients</button><button id="newCase">＋ New patient</button></div></header>
+<dialog id="dataGuide" aria-labelledby="guideTitle" style="overflow-wrap:anywhere">
+<div class="bar"><strong id="guideTitle">How to add patient data</strong><button data-close>Close</button></div>
+<ol style="padding-left:20px;line-height:1.65">
+<li>Choose <b>New patient</b>. Enter a unique code, alias and study group, then select <b>Save patient</b>. For an existing record, open <b>Patients</b> and select its code.</li>
+<li>Check the patient code. Choose <b>Add X-rays</b>, select Set 1 or Set 2 and enter the FDI tooth number and known implant length in mm.</li>
+<li>Choose one visit and one PDF or image. For a batch, use up to five distinct files named with visit labels such as <b>preop, imdt, one week, one month, three months</b>.</li>
+<li>Select <b>Import and run YOLOv8</b>. Check the visit labels. Repeat for Set 2. Choose <b>Add set</b> to start Set 3 or another set. The new set is saved after you import its first image. Each set holds up to five visits.</li>
+<li>Review each image under <b>Adjust landmarks &amp; calibration</b>. Check the dimensions, mesial side and points before confirming. Select <b>Save readings</b>.</li>
+</ol>
+<h3>Import from Excel</h3>
+<p>Open <b>Patients → Import patient_data folder</b>. Select the entire parent folder arranged like this.</p>
+<pre style="font-size:13px">patient_data/
+  patients.xlsx
+  case_001/
+    preop.pdf
+    imdt.pdf</pre>
+<p>Use one row per patient on the first sheet. Include <b>Index_No, Folder_Name, Tooth_Position, Implant_Length_mm</b>. For example, enter 001, case_001, 35 and 10 for a 10 mm implant at site 35.</p>
+<p>Use exact filenames in up to five visit columns. Leave missing visits blank.</p>
+<code>Preoperative<br>Immediate_Postoperative<br>1_Week_Postoperative<br>1_Month_Postoperative<br>3_Months_Postoperative<br>6_Months_Postoperative</code>
+<p>Imports fill Set 1. Existing codes are skipped. Add further visits manually. SQLite and patient names are ignored.</p>
+<small>Use de-identified images only. Data stays in this browser profile. Clearing site data removes it.</small></dialog>
 <dialog id="registry">
 <div class="bar"><strong>Patient register</strong><button data-close>Close</button></div>
 <input id="search" type="search" placeholder="Search name, code or study group" aria-label="Search patients">
@@ -52,7 +73,7 @@
 <main hidden>
 <div class="bar">
 <div><div class="eyebrow" id="identity"></div><h1 id="patient">Select a patient</h1></div>
-<div class="actions"><button id="toggle" aria-pressed="true">✓ YOLOv8 boxes</button><button id="printPair">Print / PDF</button><button id="editProfile">Edit patient</button><button id="saveReview" disabled>Saved</button><button id="import" disabled>＋ Add X-rays</button></div>
+<div class="actions"><button id="toggle" aria-pressed="true">✓ YOLOv8 boxes</button><button id="printPair">Print / PDF</button><button id="editProfile">Edit patient</button><button id="saveReview" disabled>Saved</button><button id="moreSets" hidden>＋ Add set</button><button id="import" disabled>＋ Add X-rays</button></div>
 </div>
 <div id="status" role="status">Loading local radiographs…</div>
 <div id="compare" hidden>
@@ -125,8 +146,8 @@
 <script src="fflate.js"></script>
 <script src="ort.wasm.min.js"></script>
 <script src="analysis.js"></script>
-<script src="storage.js?v=10"></script>
+<script src="storage.js?v=14"></script>
 <script src="readings.js?v=12"></script>
-<script src="register.js?v=9"></script>
-<script src="series.js?v=11"></script>
+<script src="register.js?v=14"></script>
+<script src="series.js?v=14"></script>
 </html>

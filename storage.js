@@ -24,7 +24,7 @@ const listRecords=()=>runStore(false,(store,done)=>{
   store.openCursor().onsuccess=({target:{result:c}})=>{
     if(!c)return done(rows.sort((a,b)=>b.updated-a.updated));
     const {patient:name,code,id,study,updated,first,second}=c.value;
-    rows.push({name,code,id,study,updated,count:first.length+second.length});c.continue();
+    rows.push({name,code,id,study,updated,count:setsOf(c.value).flat().length});c.continue();
   };
 });
 async function api(url,options={}){
@@ -47,9 +47,12 @@ async function api(url,options={}){
       if(options.method==='DELETE'){store.delete(id);return done(true);}
       if(action==='review')p.review={marks:data.marks,references:data.references};
       else if(action==='scans'){
-        const set=Number(data.number)===1?p.first:p.second;
+        const num=Number(data.number);
+        if(num===setsOf(p).length+1)(p.extra??=[]).push([]);
+        const set=setsOf(p)[num-1];
+        if(!set)return fail(Error('Invalid set number.'));
         if(set.length+rows.length>5||set.some(a=>rows.some(r=>a.slot===r.slot)))return fail(Error('Set full or visit already filled.'));
-        const seen=new Set([...p.first,...p.second].map(x=>x.hash));
+        const seen=new Set(setsOf(p).flat().map(x=>x.hash));
         for(const row of rows){
           if(seen.has(row.hash))return fail(Error('Duplicate X-ray. No changes saved.'));
           seen.add(row.hash);set.push(row);
@@ -64,7 +67,7 @@ async function csvExport(){
   const lines=[['Patient code','Group','Set','Visit','Tooth','Length mm','Mesial mm','Distal mm','Mean mm']];
   for(const meta of await listRecords()){
     const p=await readOne(meta.id);
-    for(const [j,set] of [p.first,p.second].entries())for(const r of set){
+    for(const [j,set] of setsOf(p).entries())for(const r of set){
       // Older builds stored sample images as patient records.
       if(['89e80eba89a5d017325d051abdd1a357ccec4c3e4793b19e286ee089c465e146',
           '640bb608614f54c495c4d227e4ac768600c9742ba46762936d8710dc376daf84'].includes(r.hash))continue;
