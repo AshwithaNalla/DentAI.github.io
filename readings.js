@@ -66,7 +66,7 @@ function loadReading(p,r){
   field(p,'stability').open=false;
   for(const key of ['tooth','length','orientation'])field(p,key).value=p.reading[key];
   field(p,'target').value='';
-  p.el.querySelector('details').open=false;
+  p.el.querySelector('details').open=true;
   p.el.querySelector('svg').replaceChildren();
   p.view.style.cursor='';
 }
