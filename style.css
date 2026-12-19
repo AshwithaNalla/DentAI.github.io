@@ -154,3 +154,12 @@ dialog form>button,#newCase,#addCase,#saveReview:enabled{background:#78e2d1;colo
 #sample{color:#78e2d1}
 #welcome{margin:4vh auto}
 @media(max-width:600px){header .actions{width:100%}header .actions button{padding:8px 6px;flex:1}}
+
+.patientRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#list .viewDetails{justify-content:center;color:#89e5d4}
+#patientFacts{display:grid;grid-template-columns:35% 1fr;gap:12px;margin:22px 0;font-size:14px;line-height:1.5}
+#patientFacts dt{color:#a5bed5}
+#patientFacts dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+#detailsEdit{background:#78e2d1;color:#072127}
+#patientDetails .bar{flex-wrap:wrap;gap:8px}
+@media(max-width:420px){.patientRow{grid-template-columns:1fr;gap:0;margin-bottom:12px}#list .viewDetails{align-items:center}}

@@ -4,13 +4,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <header><div><b>DA</b> DentAI <span> / &nbsp; Implant review</span></div><div class="actions"><button id="sample">Sample X-rays</button><button id="directory">Patients</button><button id="newCase">＋ New patient</button></div></header>
 <dialog id="registry">
 <div class="bar"><strong>Patient register</strong><button data-close>Close</button></div>
 <input id="search" type="search" placeholder="Search name, code or study group" aria-label="Search patients">
 <div id="list"></div>
 <div class="bar"><button id="addCase">＋ New patient</button><button id="csv">Confirmed readings ↓ CSV</button></div>
+</dialog>
+<dialog id="patientDetails" aria-labelledby="detailsTitle">
+<div class="bar"><strong id="detailsTitle">Patient details</strong><button data-close>Back to patients</button></div>
+<dl id="patientFacts"></dl>
+<div class="bar"><button id="detailsEdit">Edit details</button><button id="detailsOpen">Open X-rays</button></div>
 </dialog>
 <dialog id="profile">
 <form id="profileForm">
@@ -119,8 +124,8 @@
 <script src="fflate.js"></script>
 <script src="ort.wasm.min.js"></script>
 <script src="analysis.js"></script>
-<script src="storage.js?v=8"></script>
-<script src="readings.js?v=8"></script>
-<script src="register.js?v=8"></script>
-<script src="series.js?v=8"></script>
+<script src="storage.js?v=9"></script>
+<script src="readings.js?v=9"></script>
+<script src="register.js?v=9"></script>
+<script src="series.js?v=9"></script>
 </html>

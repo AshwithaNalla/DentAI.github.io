@@ -76,22 +76,70 @@ function showList(){
       }catch(err){alert(err.message);}
       finally{$('registry').inert=false;}
     };
-    $('list').append(button);
+    const row=document.createElement('div'),details=document.createElement('button');
+    row.className='patientRow';
+    button.classList.add('openPatient');
+    button.setAttribute('aria-label','Open X-rays for '+patient.code);
+    details.className='viewDetails';
+    details.textContent='View details';
+    details.setAttribute('aria-label','View details for '+patient.code);
+    details.onclick=async()=>{
+      try{
+        $('registry').inert=true;
+        const record=await api('/'+patient.id);
+        if($('registry').open)showDetails(record);
+      }catch(err){alert(err.message);}
+      finally{$('registry').inert=false;}
+    };
+    row.append(button,details);
+    $('list').append(row);
   }
   if(!matches.length)$('list').textContent='No matching patients';
 }
-async function profile(edit){
+function showDetails(record){
+  const facts=$('patientFacts');
+  facts.replaceChildren();
+  function fact(label,value){
+    const key=document.createElement('dt'),text=document.createElement('dd');
+    key.textContent=label;text.textContent=value;facts.append(key,text);
+  }
+  fact('Patient code',record.code);
+  fact('Alias',record.patient);
+  fact('Study group',record.study||'Unassigned');
+  const time=typeof record.updated==='number'?record.updated:record.updated.replace(' ','T')+'Z';
+  fact('Last updated',new Date(time).toLocaleString());
+  for(const [i,rows] of [record.first,record.second].entries()){
+    const items=rows.map(r=>{
+      const mark=record.review.marks?.[r.hash];
+      const tooth=mark?.tooth??r.site,length=mark?.length??r.length;
+      return (labels[r.stage]||'Visit')+' · '+(tooth?'Tooth '+tooth:'No site')+(length?' · '+length+' mm':'');
+    });
+    const confirmed=rows.filter(r=>record.review.marks?.[r.hash]?.verified).length;
+    fact('Set '+(i+1),[rows.length+'/5 X-rays · '+confirmed+' confirmed',...items].join('\n'));
+  }
+  $('detailsEdit').onclick=()=>profile(true,record);
+  $('detailsOpen').onclick=async()=>{
+    try{
+      $('patientDetails').inert=true;
+      await openRecord(record.id);
+      $('patientDetails').close();$('registry').close();
+    }catch(err){alert(err.message);}
+    finally{$('patientDetails').inert=false;}
+  };
+  if(!$('patientDetails').open)$('patientDetails').showModal();
+}
+async function profile(edit,target=state){
   if(!await persist())return;
-  editing=edit;
-  $('registry').close();
+  editing=edit?target:null;
+  if(!$('patientDetails').open)$('registry').close();
   const f=$('profileForm');
   $('profileTitle').textContent=edit?'Edit patient':'New patient';
   f.reset();
   f.querySelector('[role=alert]').textContent='';
   if(edit){
-    f.elements.code.value=state.code;
-    f.elements.name.value=state.patient;
-    f.elements.study.value=state.study;
+    f.elements.code.value=target.code;
+    f.elements.name.value=target.patient;
+    f.elements.study.value=target.study;
   }
   $('profile').showModal();
 }
@@ -157,9 +205,15 @@ async function startRegister(){
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
   submitForm($('profileForm'),async data=>{
     const record=Object.fromEntries(data);
-    if(editing)record.version=state.version;
-    const result=await api(editing?'/'+state.id:'',jsonRequest(editing?'PUT':'POST',record));
-    await openRecord(result.id);
+    if(editing)record.version=editing.version;
+    const result=await api(editing?'/'+editing.id:'',jsonRequest(editing?'PUT':'POST',record));
+    if($('patientDetails').open){
+      const updated=await api('/'+result.id);
+      if(state?.id===updated.id)displayRecord(updated);
+      directory=await api('');
+      showList();
+      showDetails(updated);
+    }else await openRecord(result.id);
   });
   submitForm($('uploadForm'),async data=>{
     data.append('version',state.version);
