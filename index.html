@@ -9,6 +9,7 @@
 <dialog id="registry">
 <div class="bar"><strong>Patient register</strong><button data-close>Close</button></div>
 <input id="search" type="search" placeholder="Search name, code or study group" aria-label="Search patients">
+<button id="folderImport">Import patient_data folder</button><input type="file" id="folderFiles" webkitdirectory multiple hidden><p id="folderStatus" role="status">Choose the folder containing patients.xlsx and the image folders. SQLite is ignored. Only coded aliases are saved. Use de-identified images.</p>
 <div id="list"></div>
 <div class="bar"><button id="addCase">＋ New patient</button><button id="csv">Confirmed readings ↓ CSV</button></div>
 </dialog>
@@ -124,7 +125,7 @@
 <script src="fflate.js"></script>
 <script src="ort.wasm.min.js"></script>
 <script src="analysis.js"></script>
-<script src="storage.js?v=9"></script>
+<script src="storage.js?v=10"></script>
 <script src="readings.js?v=9"></script>
 <script src="register.js?v=9"></script>
 <script src="series.js?v=9"></script>

@@ -98,3 +98,76 @@ async function demo(){
   }catch(err){msg.textContent=err.message;}
   finally{lock.forEach(el=>el.inert=false);}
 }
+
+async function readIndex(file){
+  if(!file||file.size>8000000)throw Error('Select a folder with patients.xlsx at its root (up to 8 MB).');
+  let size=0;
+  const parts=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:item=>{
+    if(!['xl/sharedStrings.xml','xl/worksheets/sheet1.xml'].includes(item.name))return false;
+    size+=item.originalSize;
+    if(size>16000000)throw Error('Workbook too large.');
+    return true;
+  }});
+  function xml(path){
+    const raw=fflate.strFromU8(parts[path]);
+    if(/<!DOCTYPE/i.test(raw))throw Error('Unsupported workbook XML.');
+    const doc=new DOMParser().parseFromString(raw,'application/xml');
+    if(doc.querySelector('parsererror'))throw Error('Invalid workbook XML.');
+    return doc;
+  }
+  const shared=parts['xl/sharedStrings.xml']?Array.from(xml('xl/sharedStrings.xml').querySelectorAll('si'),n=>n.textContent):[];
+  const rows=Array.from(xml('xl/worksheets/sheet1.xml').querySelectorAll('row'),row=>{
+    const cells={};
+    for(const cell of row.querySelectorAll('c')){
+      const col=cell.getAttribute('r').replace(/[0-9]/g,'');
+      const v=cell.querySelector('v')?.textContent??cell.querySelector('is')?.textContent??'';
+      cells[col]=(cell.getAttribute('t')==='s'?shared[Number(v)]:v)?.trim()||'';
+    }
+    return cells;
+  });
+  const header=rows.shift();
+  if(!header||!Object.values(header).includes('Index_No'))throw Error('Expected Index_No on the first sheet.');
+  return rows.filter(r=>Object.values(r).some(Boolean)).map(r=>Object.fromEntries(Object.entries(header).map(([k,v])=>[v,r[k]||''])));
+}
+const folderPicker=document.getElementById('folderFiles');
+document.getElementById('folderImport').onclick=()=>folderPicker.click();
+folderPicker.onchange=async()=>{
+  const files=new Map(Array.from(folderPicker.files,f=>[f.webkitRelativePath.split('/').slice(1).join('/'),f]));
+  folderPicker.value='';
+  const dialog=$('registry'),msg=$('folderStatus');
+  dialog.inert=true;
+  dialog.oncancel=e=>e.preventDefault();
+  try{
+    const index=await readIndex(files.get('patients.xlsx'));
+    const visits=['Preoperative','Immediate_Postoperative','1_Week_Postoperative','1_Month_Postoperative','3_Months_Postoperative','6_Months_Postoperative'];
+    const pending=[],used=new Set();
+    for(const row of index){
+      let code=row.Index_No;
+      if(/^\d+$/.test(code))code=code.padStart(3,'0');
+      if(!/^[a-z0-9][a-z0-9_.-]{0,31}$/i.test(code))throw Error('Invalid Index_No.');
+      if(directory.some(p=>p.code.toLowerCase()===code.toLowerCase()))continue;
+      const tooth=row.Tooth_Position,length=row.Implant_Length_mm;
+      if(!/^[1-4][1-8]$/.test(tooth)||!(Number(length)>0&&Number(length)<=50))throw Error('Check tooth and length for '+code);
+      const first=[];
+      for(const [slot,key] of visits.entries()){
+        if(!row[key])continue;
+        const file=files.get(row.Folder_Name+'/'+row[key]);
+        if(!file||!/[.](pdf|png|jpg|jpeg|bmp)$/i.test(file.name))throw Error('Missing or unsupported '+key+' for '+code);
+        msg.textContent='Processing '+code+' · '+labels[slot]+'…';
+        const [scan]=await processFiles([file],{tooth,length,visit:String(slot)});
+        if(used.has(scan.hash))throw Error('Duplicate X-ray at '+code+' '+key);
+        used.add(scan.hash);
+        scan.name=code+'-'+slot+'.png';
+        first.push(scan);
+      }
+      if(!first.length||first.length>5)throw Error('Expected one to five visits for '+code);
+      pending.push({code,key:code.toLowerCase(),patient:'Patient '+code,study:'',version:0,updated:Date.now(),first,second:[],review:{}});
+    }
+    await runStore(true,(store,done)=>{for(const p of pending)store.add(p);done(true);});
+    directory=await api('');
+    $('search').value='';
+    showList();
+    msg.textContent='Imported '+pending.length+' patients. Skipped '+(index.length-pending.length)+' existing codes.';
+  }catch(err){msg.textContent=err.message;}
+  finally{dialog.inert=false;dialog.oncancel=null;}
+};
