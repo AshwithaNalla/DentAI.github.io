@@ -226,3 +226,24 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('zoom').open){comparison.classList.remove('wide');fullLabel();}
 });
 startRegister();
+
+
+// Fit the full radiograph and its landmarks in the same coordinate space.
+window.addEventListener('beforeprint',()=>{
+  document.getElementById('paperPair')?.remove();
+  if(!panes.length||comparison.hidden)return;
+  const pair=document.createElement('div');
+  pair.id='paperPair';
+  for(const p of panes){
+    const el=p.el.cloneNode(true);
+    el.querySelector('.paneltop').textContent=p.select.selectedOptions[0].textContent;
+    el.querySelectorAll('details').forEach(d=>d.open=false);
+    const view=el.querySelector('.view');
+    const width=330,height=Math.min(480,Math.ceil(width*p.h/p.w)||480);
+    el.querySelector(".view").style.aspectRatio=width+"/"+height;
+    if(p.w)renderReading({...p,el,view:{clientWidth:width,clientHeight:height},zoom:1,x:.5,y:.5});
+    pair.append(el);
+  }
+  comparison.insertBefore(pair,$('difference'));
+});
+window.addEventListener('afterprint',()=>document.getElementById('paperPair')?.remove());
