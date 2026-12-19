@@ -1,6 +1,7 @@
 let directory=[],editing=false,unsaved=false,saving=false;
 const jsonRequest=(method,data)=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 function dirty(){
+  if(state?.sample)return;
   unsaved=true;
   $('saveReview').textContent='Save readings';
   $('saveReview').disabled=false;
@@ -41,6 +42,9 @@ function clearPanels(){
 }
 async function openRecord(id){
   const next=await api('/'+id);
+  displayRecord(next);
+}
+function displayRecord(next){
   clearPanels();
   state=next;
   $('welcome').hidden=true;
@@ -83,7 +87,7 @@ async function profile(edit){
   const f=$('profileForm');
   $('profileTitle').textContent=edit?'Edit patient':'New patient';
   f.reset();
-  f.querySelector('p').textContent='';
+  f.querySelector('[role=alert]').textContent='';
   if(edit){
     f.elements.code.value=state.code;
     f.elements.name.value=state.patient;
@@ -107,14 +111,14 @@ async function openUpload(number){
     for(const opt of f.elements.visit.options)opt.disabled=rows.some(r=>r.slot===Number(opt.value));
   };
   f.elements.number.onchange();
-  f.querySelector('p').textContent='';
+  f.querySelector('[role=alert]').textContent='';
   $('upload').showModal();
 }
 function submitForm(form,action){
   form.onsubmit=async e=>{
     e.preventDefault();
     const dialog=form.closest('dialog');
-    const msg=form.querySelector('p');
+    const msg=form.querySelector('[role=alert]');
     const data=new FormData(form);
     dialog.oncancel=e=>e.preventDefault();
     form.inert=true;
@@ -126,7 +130,7 @@ function submitForm(form,action){
 }
 async function startRegister(){
   $('begin').onclick=()=>profile(false);
-  $('demo').onclick=demo;
+  $('sample').onclick=$('demo').onclick=demo;
   $('csv').onclick=csvExport;
   $('printPair').onclick=()=>window.print();
   $('removeCase').onclick=async()=>{

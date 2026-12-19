@@ -65,6 +65,9 @@ async function csvExport(){
   for(const meta of await listRecords()){
     const p=await readOne(meta.id);
     for(const [j,set] of [p.first,p.second].entries())for(const r of set){
+      // Older builds stored sample images as patient records.
+      if(['89e80eba89a5d017325d051abdd1a357ccec4c3e4793b19e286ee089c465e146',
+          '640bb608614f54c495c4d227e4ac768600c9742ba46762936d8710dc376daf84'].includes(r.hash))continue;
       const m=p.review.marks?.[r.hash];
       if(!m?.verified)continue;
       const v=measure(m);if(!v)continue;
@@ -75,21 +78,23 @@ async function csvExport(){
   a.href=URL.createObjectURL(new Blob([lines.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));
   a.download='confirmed-readings.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
+let sampleRows;
 async function demo(){
-  $('demo').disabled=$('begin').disabled=true;
-  $('welcomeMsg').textContent='Loading the browser model and analyzing two synthetic images…';
+  if(!await persist())return;
+  const msg=state?$('status'):$('welcomeMsg');
+  const lock=[document.querySelector('header'),document.querySelector('main'),$('welcome')];
+  lock.forEach(el=>el.inert=true);
+  msg.textContent='Loading the model and analyzing two synthetic X-rays…';
   try{
-    const files=[];
-    for(const [j,name] of ['imdt','three months'].entries()){
-      const b=await (await fetch('example'+j+'.png')).blob();
-      files.push(new File([b],name+'.png',{type:'image/png'}));
+    if(!sampleRows){
+      const files=await Promise.all(['imdt','three months'].map(async(name,j)=>{
+        const response=await fetch('example'+j+'.png');
+        if(!response.ok)throw Error('Could not load sample X-rays. Please try again.');
+        return new File([await response.blob()],name+'.png',{type:'image/png'});
+      }));
+      sampleRows=await processFiles(files,{visit:'-1',tooth:'35',length:'10'});
     }
-    const rows=await processFiles(files,{visit:'-1',tooth:'35',length:'10'});
-    const code='DEMO-'+Date.now().toString().slice(-7);
-    const id=await runStore(true,(s,done)=>{
-      s.add({code,key:code.toLowerCase(),patient:'Synthetic example',study:'',version:0,updated:Date.now(),first:rows,second:[],review:{}}).onsuccess=e=>done(e.target.result);
-    });
-    await openRecord(id);
-  }catch(err){$('welcomeMsg').textContent=err.message;}
-  finally{$('demo').disabled=$('begin').disabled=false;}
+    displayRecord({sample:true,patient:'Synthetic example',first:sampleRows,second:[],review:{}});
+  }catch(err){msg.textContent=err.message;}
+  finally{lock.forEach(el=>el.inert=false);}
 }

@@ -146,3 +146,11 @@ dialog form>button,#newCase,#addCase,#saveReview:enabled{background:#78e2d1;colo
  select{appearance:none;background:white;color:black}
  #compare::after{content:"Research use only · Verify calibration and landmark placement";display:block;text-align:center;margin-top:15px}
 }
+
+.samples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.samples figure{margin:0;background:#0b1623;border:1px solid #384a5f;border-radius:10px;overflow:hidden}
+.samples img{display:block;width:100%;max-height:178px;object-fit:contain;background:#080f17}
+.samples figcaption{padding:8px;text-align:center;font-size:13px;color:#c9d9eb}
+#sample{color:#78e2d1}
+#welcome{margin:4vh auto}
+@media(max-width:600px){header .actions{width:100%}header .actions button{padding:8px 6px;flex:1}}

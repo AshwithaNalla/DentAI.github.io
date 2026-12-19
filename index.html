@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=7">
-<header><div><b>DA</b> DentAI <span> / &nbsp; Implant review</span></div><div class="actions"><button id="directory">Patients</button><button id="newCase">＋ New patient</button></div></header>
+<link rel="stylesheet" href="style.css?v=8">
+<header><div><b>DA</b> DentAI <span> / &nbsp; Implant review</span></div><div class="actions"><button id="sample">Sample X-rays</button><button id="directory">Patients</button><button id="newCase">＋ New patient</button></div></header>
 <dialog id="registry">
 <div class="bar"><strong>Patient register</strong><button data-close>Close</button></div>
 <input id="search" type="search" placeholder="Search name, code or study group" aria-label="Search patients">
@@ -35,6 +35,10 @@
 <div class="eyebrow">DENTAI &nbsp; / &nbsp; RESEARCH WORKSPACE</div>
 <h1>Compare implant radiographs</h1>
 <p>Review two series of five visits, inspect implant candidates and measure bone levels side by side.</p>
+<div class="samples" aria-label="Synthetic X-ray previews">
+<figure><img src="example0.png" alt="Synthetic immediate postoperative radiograph"><figcaption>Immediate post-op</figcaption></figure>
+<figure><img src="example1.png" alt="Synthetic three-month radiograph"><figcaption>3 months</figcaption></figure>
+</div>
 <div class="actions"><button id="begin">＋ Create patient</button><button id="demo">Try synthetic X-rays</button></div>
 <div id="welcomeMsg" role="status"></div>
 <div class="privacy"><strong>On this device</strong><p>Files are processed and saved in this browser profile. Anyone using the same profile can access them. Clearing site data removes saved records. Use de-identified data only.</p><small>Experimental research tool · No clinical validation</small></div>
@@ -105,7 +109,7 @@
 </template>
 <section><h2>Set 1 <span id="first"></span></h2><div id="row1" class="grid"></div></section>
 <section><h2>Set 2 <span id="second"></span></h2><div id="row2" class="grid"></div></section>
-<footer><button id="removeCase">Delete local patient</button> &nbsp; Saved in this browser profile only. Use de-identified files.<br>Experimental YOLOv8n · Synthetic training · Minimum score 0.50<br>Visit labels come from filenames. Check each box against the original before use. No detection does not rule out an implant.</footer>
+<footer><span id="localOnly"><button id="removeCase">Delete local patient</button> &nbsp; Saved in this browser profile only. Use de-identified files.<br></span>Experimental YOLOv8n · Synthetic training · Minimum score 0.50<br>Visit labels come from filenames. Check each box against the original before use. No detection does not rule out an implant.</footer>
 </main>
 <dialog id="zoom">
 <div class="bar"><strong id="filename"></strong><button id="close">Close ×</button></div>
@@ -115,8 +119,8 @@
 <script src="fflate.js"></script>
 <script src="ort.wasm.min.js"></script>
 <script src="analysis.js"></script>
-<script src="storage.js"></script>
-<script src="readings.js?v=7"></script>
-<script src="register.js?v=7"></script>
-<script src="series.js?v=7"></script>
+<script src="storage.js?v=8"></script>
+<script src="readings.js?v=8"></script>
+<script src="register.js?v=8"></script>
+<script src="series.js?v=8"></script>
 </html>

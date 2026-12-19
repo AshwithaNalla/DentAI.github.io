@@ -10,7 +10,10 @@ function imageSource(r,show){
   return show ? r.overlay:r.original;
 }
 function draw(){
-  $('identity').textContent='PATIENT '+state.code+'   /   '+(state.study||'No group');
+  for(const key of ['import','editProfile','saveReview','localOnly'])$(key).hidden=!!state.sample;
+  document.querySelectorAll('main section').forEach(el=>el.hidden=!!state.sample);
+  $('sample').textContent=state.sample?'Reset sample':'Sample X-rays';
+  $('identity').textContent=state.sample?'SYNTHETIC X-RAYS   /   PRACTICE ONLY':'PATIENT '+state.code+'   /   '+(state.study||'No group');
   $('compare').hidden=!all().length;
   if(all().length)setupComparison();
   $('import').disabled=all().length===10;
@@ -22,6 +25,11 @@ function draw(){
   const total=all().length;
   const found=all().filter(r=>r.boxes.length).length;
   status(total+' / 10 X-rays loaded  ·  '+found+' with implant candidates  ·  Select an image to inspect');
+  if(state.sample){
+    $('row1').replaceChildren();$('row2').replaceChildren();
+    status('Practice on two synthetic images. Changes are temporary and excluded from patient exports.');
+    return;
+  }
   for(const [j,key] of ['first','second'].entries()){
     const series=state[key];
     const sites=[...new Set(series.map(x=>x.site).filter(Boolean))];
