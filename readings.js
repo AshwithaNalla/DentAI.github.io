@@ -257,6 +257,9 @@ function placementStatus(p,v){
   for(const key of [...readingFields,'restore','target'])field(p,key).disabled=m.verified;
   const missing=nextPoint(m),count=m.points.slice(0,5).filter(Boolean).length;
   field(p,'pointGuide').dataset.step=pick.value;
+  field(p,'pointHelp').textContent=m.verified?'Choose Edit confirmed points to make changes.':
+    pick.value?(p.guided?'Click once on the X-ray. The next required point is selected automatically.':'Click once on the X-ray to place or replace this point. The tool then returns to Pan image.'):
+    'Select a point above, then click its location on the X-ray. In Pan image mode, drag a marker to adjust it or drag the background to pan.';
   field(p,'placeHint').textContent=m.verified?'Confirmed by '+(m.examiner||'examiner')+(state.sample?' · Practice only':''):
     !linesVisible?'Turn on Platform to check the points.':
     pick.value?pointPrompt(+pick.value,left):
@@ -351,7 +354,9 @@ function renderReading(p){
   renderAccuracy(p,v);
   placementStatus(p,v);
   const result=field(p,'result');
-  showImageSides(p.view,m);
+  showImageSides(field(p,'view'),m);
+  const target=field(p,'target').value;
+  showImageInstructions(field(p,'view'),m,target&&linesVisible&&!m.verified?pointPrompt(+target,m.orientation==='left'):'');
   renderLevels(result,v,r,m);
   const baseline=baselineChange(state,r,m,v,marks);
   field(p,'metrics').textContent=v?'Tooth '+m.tooth+' · '+(m.legacyVerified?'legacy length':m.calibration)+' calibration · '+v.scale.toFixed(4)+' mm/px'+
@@ -408,6 +413,32 @@ function renderLevels(container,current,r,m){
     note.textContent='AI preview · Manual review required';
     container.append(note);
   }
+}
+function calibrationCaption(m){
+  const legacy=m.legacyVerified||(m.verified&&!m.calibration);
+  const method=legacy?'length':m.calibration||'length';
+  const label=legacy?'Legacy length':({length:'Implant length',diameter:'Implant diameter',grid:'Grid spacing'})[method];
+  const known=Number(m[method==='grid'?'gridSpacing':method]);
+  if(!label)return 'Select calibration method';
+  if(!(known>0&&known<=100))return label+' · Enter mm';
+  let caption=label+' · '+known+' mm';
+  if(method==='grid'){
+    const [a,b]=m.points.slice(5,7);
+    if(!a||!b)caption+=' · Mark grid '+(!a?'A':'B');
+    else if(Math.hypot(a[0]-b[0],a[1]-b[1])<2)caption+=' · Check grid points';
+  }
+  return caption;
+}
+function showImageInstructions(frame,m,prompt=''){
+  let info=frame.querySelector('.xrayInfo');
+  if(!info){
+    info=document.createElement('span');
+    info.className='xrayInfo';
+    info.append(document.createElement('span'),document.createElement('span'));
+    frame.append(info);
+  }
+  info.firstChild.textContent=calibrationCaption(m);
+  info.lastChild.textContent=prompt;
 }
 function showImageSides(frame,m){
   let strip=frame.querySelector('.xraySides');
@@ -475,6 +506,7 @@ function drawLandmarks(svg,m,r,map,edit){
 function imageLandmarks(img,r,m){
   const frame=img.parentElement;
   showImageSides(frame,m);
+  showImageInstructions(frame,m);
   frame.querySelector('svg')?.remove();
   img.onload=null;
   const proposal=visiblePreview(r,m);

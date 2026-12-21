@@ -655,3 +655,12 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 #panels .result .manualLevel,#zoom .result .manualLevel{background:#4aded51a;border-color:#5be8db54;color:#a0efe2}
 .visitCard .result .manualLevel,.visitRecord .result .manualLevel{border-top:1px solid #badbd7;color:#006e64;padding-top:6px;margin-top:4px}
 .result>div{overflow-wrap:anywhere}
+.xrayInfo{position:absolute;top:8px;left:8px;right:8px;z-index:2;display:grid;justify-items:start;gap:4px;pointer-events:none;text-align:left;white-space:normal;font:600 12px/1.4 system-ui}
+.xrayInfo>span{color:#eaf7ff;background:#081925ed;border:1px solid #ffffff50;border-radius:7px;padding:4px 8px;overflow-wrap:anywhere}
+.xrayInfo>span:last-child{color:#ffe1a2;border-color:#edc27366}
+.xrayInfo>span:empty{display:none}
+.visitImage .xrayInfo{right:42px;font-size:10px}
+.visitImage .xrayInfo>span{padding:2px 5px}
+.visitImage:has(.panelLocation:not([hidden])) .xrayInfo{top:39px}
+.pointHelp{margin-top:7px;color:#c8dce9;font-size:12px;line-height:1.5}
+@media print{.xrayInfo>span:last-child{display:none}}
