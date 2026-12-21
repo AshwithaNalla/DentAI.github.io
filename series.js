@@ -102,35 +102,8 @@ async function showSetPreviews(initial){
     if(failed)$('setNotice').textContent=failed+' visit(s) need manual placement. No complete preview was available.';
   }finally{$('previewSet').disabled=false;}
 };
-function updateReviewProgress(){
-  const scans=postoperative(all());
-  const done=scans.filter(r=>marks.get(r.hash)?.verified).length;
-  $('reviewStrip').hidden=!scans.length;
-  $('reviewProgress').max=scans.length||1;
-  $('reviewProgress').value=done;
-  $('reviewCount').textContent=done+' of '+scans.length+' confirmed';
-  $('nextPending').hidden=done===scans.length;
-}
-let lastPending=null;
-$('nextPending').onclick=()=>{
-  const scans=all(),right=panes[1];
-  if(!right)return;
-  const start=scans.includes(lastPending)?scans.indexOf(lastPending):right.index;
-  const pending=scans.map((_,i)=>(start+1+i)%scans.length).filter(index=>{
-    const r=scans[index];
-    return (r.stage??r.slot)!==0&&!marks.get(r.hash)?.verified;
-  });
-  const index=lastPending&&scans.includes(lastPending)?pending[0]:pending.find(i=>!panes.some(p=>p.index===i))??pending[0];
-  if(index==null)return;
-  lastPending=scans[index];
-  const pane=panes.find(p=>p.index===index)||right;
-  if(pane.index!==index){pane.index=index;showImage(pane);}
-  pane.select.focus({preventScroll:true});
-  pane.el.scrollIntoView({block:'start'});
-};
 function refreshScanDetails(){
   if(!state)return;
-  updateReviewProgress();
   updateSetButton();
   const scans=all();
   for(const tile of document.querySelectorAll('main section [data-scan]')){
@@ -154,7 +127,6 @@ function updateVisitCard(tile,r){
   tag.classList.toggle('confirmed',!!(m.verified&&v));
 }
 function draw(){
-  updateReviewProgress();
   for(const key of ['import','editProfile','saveReview','localOnly'])$(key).hidden=!!state.sample;
   document.querySelectorAll('main section').forEach(el=>el.hidden=!!state.sample);
   $('sample').querySelector('span').textContent=state.sample?'Reset sample':'Sample X-rays';

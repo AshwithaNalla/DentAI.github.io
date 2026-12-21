@@ -71,7 +71,7 @@ async function openRecord(id){
 }
 function displayRecord(next){
   clearPanels();
-  state=next;lastPending=null;
+  state=next;
   clearTimeout(saveTimer);
   unsaved=false;
   $('saveState').textContent=state.sample?'Practice only · changes are temporary':'Saved locally';

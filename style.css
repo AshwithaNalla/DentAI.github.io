@@ -698,12 +698,9 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
  body.navFolded:has(main:not([hidden])) .brand{padding-right:23px}
  #panels .view{height:clamp(340px,38vw,61vh)}
 }
-.reviewStrip,.editTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.reviewStrip{margin:10px 0 4px;font-size:13px;color:#193f50}
-.reviewStrip progress{width:clamp(74px,12vw,155px);height:10px;accent-color:#007870}
-#saveState{margin-left:auto;font-weight:600;color:#174b51}
+.editTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#saveState{font-size:13px;font-weight:600;color:#174b51}
 @media screen{#saveReview:disabled{display:none}}
-#nextPending{font-size:12px;padding:6px 10px}
 .editTools{background:#0a1d2e;padding:7px 12px}
 #compare .editTools button{padding:5px 9px;font-size:12px;border-radius:7px}
 .editTools button:disabled{opacity:.52}
@@ -712,7 +709,7 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 .pointLens.nearLeft{left:12px;right:auto}
 #panels .levelDelta{color:#cbefef;line-height:1.5;font-variant-numeric:tabular-nums}
 #compare .reuseCode{font-size:12px;max-width:100%;overflow-wrap:anywhere;align-self:end}
-@media print{.editTools,.reviewStrip,.pointLens,#navFold{display:none!important}}
+@media print{.editTools,.pointLens,#navFold{display:none!important}}
 @media screen and (max-width:1100px){
  #navFold::after{transform:rotate(225deg)}
  #navFold[aria-expanded=false]::after{transform:rotate(45deg)}
