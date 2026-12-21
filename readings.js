@@ -670,11 +670,6 @@ function drawLandmarks(svg,m,r,map,edit){
     const side=(i===0)===(m.orientation==='left')?'M':'D';
     const path=[map(contact),...trace.map(map)];
     line(path,{'stroke-width':1.65,stroke:m.edited?'#dfbcff':'white','data-crest':side});
-    if(m.edited){
-      const [x,y]=path.at(-1);
-      add('text',{x,y:y-7,fill:'#e7ceff',stroke:'#08101e','stroke-width':3,'paint-order':'stroke',
-        'text-anchor':'middle','font-size':12,'font-weight':700},side);
-    }
   });
   point.forEach((pt,i)=>{
     if(!pt)return;
