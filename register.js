@@ -11,13 +11,13 @@ async function persist(){
   if(saving)return false;
   saving=true;
   const current=state;
-  const payload={version:state.version,marks:Object.fromEntries(marks),references:Object.fromEntries(references)};
+  const payload={version:state.version,marks:Object.fromEntries(marks),references:Object.fromEntries(references),referenceHistory:Object.fromEntries(referenceHistory),referenceMetadata:Object.fromEntries(referenceMetadata),splits:Object.fromEntries(splits)};
   const snapshot=JSON.stringify(payload);
   try{
     const result=await api('/'+state.id+'/review',jsonRequest('PUT',payload));
     if(current!==state)return false;
     current.version=result.version;
-    if(snapshot!==JSON.stringify({version:payload.version,marks:Object.fromEntries(marks),references:Object.fromEntries(references)}))return false;
+    if(snapshot!==JSON.stringify({version:payload.version,marks:Object.fromEntries(marks),references:Object.fromEntries(references),referenceHistory:Object.fromEntries(referenceHistory),referenceMetadata:Object.fromEntries(referenceMetadata),splits:Object.fromEntries(splits)}))return false;
     unsaved=false;
     $('saveReview').disabled=true;
     $('saveReview').textContent='Saved';
@@ -38,7 +38,7 @@ function clearPanels(){
   $('large').removeAttribute('src');
   $('save').removeAttribute('href');
   $('filename').textContent='';
-  marks.clear();references.clear();
+  marks.clear();references.clear();referenceHistory.clear();referenceMetadata.clear();splits.clear();
 }
 async function openRecord(id){
   const next=await api('/'+id);
@@ -53,48 +53,70 @@ function displayRecord(next){
   $("toggle").disabled=false;
   for(const [key,v] of Object.entries(next.review.marks||{}))marks.set(key,v);
   for(const [key,v] of Object.entries(next.review.references||{}))references.set(key,v);
+  for(const [k,v] of Object.entries(next.review.referenceHistory||{}))referenceHistory.set(k,v);
+  for(const [k,v] of Object.entries(next.review.referenceMetadata||{}))referenceMetadata.set(k,v);
+  for(const [k,v] of Object.entries(next.review.splits||{}))splits.set(k,v);
   $('saveReview').disabled=true;
   $('saveReview').textContent='Saved';
   draw();
 }
+function updatedAt(value){
+  const date=new Date(typeof value==='string'&&/^\d{4}-\d\d-\d\d /.test(value)?value.replace(' ','T')+'Z':value);
+  return Number.isNaN(date.getTime())?'Unavailable':date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+}
+async function patientAction(id,action){
+  const dialog=$('registry');
+  dialog.inert=true;
+  try{
+    const record=await api('/'+id);
+    if(!dialog.open)return;
+    if(!record)throw Error('Record unavailable. Reopen the register to refresh.');
+    if(action==='details')return showDetails(record);
+    if(action==='edit')return await profile(true,record);
+    displayRecord(record);
+    dialog.close();
+    if(action==='add')await openUpload(nextSet());
+  }catch(err){$('registerMessage').textContent=err.message;}
+  finally{dialog.inert=false;}
+}
+function nextSet(){
+  const sets=setsOf(state);
+  return sets.findIndex(rows=>visitCount(rows)<5)+1||sets.length+1;
+}
 function showList(){
   const query=$('search').value.trim().toLowerCase();
-  const matches=directory.filter(p=>[p.name,p.code,p.study].some(x=>x.toLowerCase().includes(query)));
-  $('list').replaceChildren();
+  const matches=directory.filter(p=>[p.name,p.code,p.study||'Unassigned',p.implant].some(x=>String(x||'').toLowerCase().includes(query)));
+  $('registerCount').textContent=(query?matches.length+' of ':'')+directory.length+(directory.length===1?' patient':' patients')+' · Most recently updated first';
+  $('patientRows').replaceChildren();
+  $('registerEmpty').hidden=!!matches.length;
+  $('registerEmpty').textContent=directory.length?'No matches. Try another code, alias or group.':'No records in this browser yet. Add a patient or import a folder.';
   for(const patient of matches){
-    const button=document.createElement('button');
-    const title=document.createElement('strong'),meta=document.createElement('span');
-    title.textContent=patient.code+'  ·  '+patient.name;
-    meta.textContent=(patient.study||'No group')+'  ·  '+patient.count+' X-rays';
-    button.append(title,meta);
-    if(patient.id===state?.id)button.className='active';
-    button.onclick=async()=>{
-      try{
-        $('registry').inert=true;
-        await openRecord(patient.id);
-        $('registry').close();
-      }catch(err){alert(err.message);}
-      finally{$('registry').inert=false;}
-    };
-    const row=document.createElement('div'),details=document.createElement('button');
-    row.className='patientRow';
-    button.classList.add('openPatient');
-    button.setAttribute('aria-label','Open X-rays for '+patient.code);
-    details.className='viewDetails';
-    details.textContent='View details';
-    details.setAttribute('aria-label','View details for '+patient.code);
-    details.onclick=async()=>{
-      try{
-        $('registry').inert=true;
-        const record=await api('/'+patient.id);
-        if($('registry').open)showDetails(record);
-      }catch(err){alert(err.message);}
-      finally{$('registry').inert=false;}
-    };
-    row.append(button,details);
-    $('list').append(row);
+    const row=$('patientRows').insertRow();
+    if(patient.id===state?.id)row.className='active';
+    function cell(label,text,sub){
+      const el=row.insertCell();
+      el.dataset.label=label;
+      el.textContent=text;
+      if(sub!=null){
+        const line=document.createElement('span');
+        line.textContent=sub;el.append(line);
+      }
+      return el;
+    }
+    cell('Patient',patient.code,patient.name);
+    cell('Study group',patient.study||'Unassigned');
+    cell('X-rays',patient.count,patient.verified+' verified');
+    cell('Last updated',updatedAt(patient.updated));
+    const actions=document.createElement('div');
+    cell('Actions','').append(actions);
+    for(const [key,title] of [['open','Open X-rays'],['details','Details'],['edit','Edit'],['add','＋ Add X-rays']]){
+      const button=document.createElement('button');
+      button.textContent=title;
+      button.setAttribute('aria-label',title+' for '+patient.code);
+      button.onclick=()=>patientAction(patient.id,key);
+      actions.append(button);
+    }
   }
-  if(!matches.length)$('list').textContent='No matching patients';
 }
 function showDetails(record){
   const facts=$('patientFacts');
@@ -106,16 +128,19 @@ function showDetails(record){
   fact('Patient code',record.code);
   fact('Alias',record.patient);
   fact('Study group',record.study||'Unassigned');
-  const time=typeof record.updated==='number'?record.updated:record.updated.replace(' ','T')+'Z';
-  fact('Last updated',new Date(time).toLocaleString());
+  fact('Age',record.age?record.age+' years':'Unspecified');
+  fact('Sex',record.sex||'Unspecified');
+  fact('Implant system',record.implant||'Unspecified');
+  fact('Clinical notes',record.notes||'—');
+  fact('Last updated',updatedAt(record.updated));
   for(const [i,rows] of setsOf(record).entries()){
-    const items=rows.map(r=>{
+    const items=postoperative(rows).map(r=>{
       const mark=record.review.marks?.[r.hash];
       const tooth=mark?.tooth??r.site,length=mark?.length??r.length;
       return (labels[r.stage]||'Visit')+' · '+(tooth?'Tooth '+tooth:'No site')+(length?' · '+length+' mm':'');
     });
-    const confirmed=rows.filter(r=>record.review.marks?.[r.hash]?.verified).length;
-    fact('Set '+(i+1),[rows.length+'/5 X-rays · '+confirmed+' confirmed',...items].join('\n'));
+    const confirmed=postoperative(rows).filter(r=>record.review.marks?.[r.hash]?.verified).length;
+    fact('Set '+(i+1),[visitCount(rows)+'/5 X-rays · '+confirmed+' confirmed',...items].join('\n'));
   }
   $('detailsEdit').onclick=()=>profile(true,record);
   $('detailsOpen').onclick=async()=>{
@@ -128,22 +153,56 @@ function showDetails(record){
   };
   if(!$('patientDetails').open)$('patientDetails').showModal();
 }
+function nextPatientCode(records=directory){
+  const used=new Set(records.map(p=>String(p.code||'').toLowerCase()));
+  let max=0,width=3;
+  for(const p of records){
+    const m=String(p.code||'').match(/(\d+)$/);
+    if(m){max=Math.max(max,Number(m[1]));width=Math.max(width,m[1].length);}
+  }
+  let n=max+1,code;
+  do{code=String(n++).padStart(width,'0');}while(used.has(code.toLowerCase()));
+  return code;
+}
 async function profile(edit,target=state){
   if(!await persist())return;
+  if(!edit)try{directory=await api('');}catch{}
   editing=edit?target:null;
-  if(!$('patientDetails').open)$('registry').close();
+  $('profileSave').textContent=edit?'Update patient':'Save patient';
   const f=$('profileForm');
   $('profileTitle').textContent=edit?'Edit patient':'New patient';
   f.reset();
   f.querySelector('[role=alert]').textContent='';
+  let nameEdited=edit;
+  $('autoCode').hidden=edit;
   if(edit){
     f.elements.code.value=target.code;
     f.elements.name.value=target.patient;
-    f.elements.study.value=target.study;
+    f.elements.study.value=target.study||'';
+    f.elements.age.value=target.age||'';
+    f.elements.sex.value=target.sex||'';
+    f.elements.implant.value=target.implant||'';
+    f.elements.notes.value=target.notes||'';
+    f.elements.code.oninput=f.elements.name.oninput=null;
+  }else{
+    const applyAuto=()=>{
+      const code=nextPatientCode(directory);
+      f.elements.code.value=code;
+      if(!nameEdited)f.elements.name.value='Patient '+code;
+    };
+    applyAuto();
+    $('autoCode').onclick=applyAuto;
+    f.elements.code.oninput=()=>{
+      if(!nameEdited){
+        const c=f.elements.code.value.trim();
+        f.elements.name.value=c?'Patient '+c:'';
+      }
+    };
+    f.elements.name.oninput=()=>{nameEdited=true;};
   }
   $('profile').showModal();
 }
-async function openUpload(number){
+async function openUpload(number,slot){
   if(!state||state.sample||!await persist())return;
   const f=$('uploadForm');
   f.reset();
@@ -151,18 +210,20 @@ async function openUpload(number){
   const sets=setsOf(state);
   f.elements.number.replaceChildren(...[...sets,[]].map((rows,i)=>{
     const opt=new Option('Set '+(i+1)+(i===sets.length?' (new)':''),i+1);
-    opt.disabled=rows.length>=5;
+    opt.disabled=visitCount(rows)>=5;
     return opt;
   }));
   f.elements.number.value=number;
   f.elements.number.onchange=()=>{
     const rows=sets[Number(f.elements.number.value)-1]||[];
-    f.elements.tooth.value=rows[0]?.site||'';
-    f.elements.length.value=rows[0]?.length||'';
+    const first=postoperative(rows)[0];
+    f.elements.tooth.value=first?.site||'';
+    f.elements.length.value=first?.length||'';
     f.elements.visit.value='-1';
     for(const opt of f.elements.visit.options)opt.disabled=rows.some(r=>r.slot===Number(opt.value));
   };
   f.elements.number.onchange();
+  if(slot!==undefined)f.elements.visit.value=String(slot);
   f.querySelector('[role=alert]').textContent='';
   $('upload').showModal();
 }
@@ -174,7 +235,7 @@ function submitForm(form,action){
     const data=new FormData(form);
     dialog.oncancel=e=>e.preventDefault();
     form.inert=true;
-    msg.textContent=form.id==='uploadForm'?'Running YOLOv8 and stability checks locally…':'Saving…';
+    msg.textContent=form.id==='uploadForm'?'Running detector locally…':'Saving…';
     try{await action(data);dialog.close();}
     catch(err){msg.textContent=err.message;}
     finally{form.inert=false;dialog.oncancel=null;}
@@ -184,6 +245,12 @@ async function startRegister(){
   $('begin').onclick=()=>profile(false);
   $('sample').onclick=$('demo').onclick=demo;
   $('csv').onclick=csvExport;
+  $('researchCsv').onclick=()=>exportResearch('csv').catch(e=>alert(e.message));
+  $('xlsx').onclick=()=>exportResearch('xlsx').catch(e=>alert(e.message));
+  $('validation').onclick=async()=>{if(await persist()){$('researchStats').replaceChildren();$('researchDialog').showModal();}};
+  await initDetectorSettings();
+  $('runStats').onclick=()=>showStatistics().catch(e=>alert(e.message));
+  $('datasetExport').onclick=()=>exportDataset().catch(e=>alert(e.message));
   $('printPair').onclick=()=>window.print();
   $('removeCase').onclick=async()=>{
     if(!confirm('Permanently delete '+state.code+' and all its local X-rays and readings from this browser?'))return;
@@ -198,6 +265,7 @@ async function startRegister(){
     try{
       directory=await api('');
       $('search').value='';
+      $('registerMessage').textContent='';
       showList();$('registry').showModal();
     }catch(err){status(err.message,true);}
   };
@@ -205,20 +273,26 @@ async function startRegister(){
   $('newCase').onclick=$('addCase').onclick=()=>profile(false);
   $('editProfile').onclick=()=>profile(true);
   $('moreSets').onclick=()=>openUpload(setsOf(state).length+1);
-  $('import').onclick=()=>openUpload(setsOf(state).findIndex(rows=>rows.length<5)+1||setsOf(state).length+1);
-  labels.forEach((label,i)=>$('uploadForm').elements.visit.add(new Option(label,i)));
+  $('import').onclick=()=>openUpload(nextSet());
+  labels.slice(1).forEach((label,i)=>$('uploadForm').elements.visit.add(new Option(label,i+1)));
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
   submitForm($('profileForm'),async data=>{
     const record=Object.fromEntries(data);
     if(editing)record.version=editing.version;
     const result=await api(editing?'/'+editing.id:'',jsonRequest(editing?'PUT':'POST',record));
-    if($('patientDetails').open){
+    if(editing&&$('registry').open){
       const updated=await api('/'+result.id);
       if(state?.id===updated.id)displayRecord(updated);
       directory=await api('');
+      $('search').value='';
       showList();
-      showDetails(updated);
-    }else await openRecord(result.id);
+      $('list').scrollTop=0;
+      $('registerMessage').textContent='Updated patient '+updated.code;
+      if($('patientDetails').open)showDetails(updated);
+    }else{
+      await openRecord(result.id);
+      if($('registry').open)$('registry').close();
+    }
   });
   submitForm($('uploadForm'),async data=>{
     data.append('version',state.version);

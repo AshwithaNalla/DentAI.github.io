@@ -4,15 +4,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=11">
-<header><div><b>DA</b> DentAI <span> / &nbsp; Implant review</span></div><div class="actions"><button id="howTo">How to add data</button><button id="sample">Sample X-rays</button><button id="directory">Patients</button><button id="newCase">＋ New patient</button></div></header>
+<link rel="stylesheet" href="style.css?v=33">
+<header>
+<div class="brand"><b><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5C8 2 3 3 3 8c0 3 2 5 2 8 1 7 4 7 5 1 1-4 3-4 4 0 1 6 4 6 5-1 0-3 2-5 2-8 0-5-5-6-9-3l3 1"/></svg></b>DentAI</div>
+<nav aria-label="Research workspace">
+<div class="navTitle">Workspace</div>
+<a href="#top" aria-current="page"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M2 12h20"/></svg>Implant review</a>
+<button id="imagingOpen" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/></svg>AI Diagnostic</button>
+<button id="progressOpen" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>Study progress</button>
+<button id="blindOpen" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3l18 18M9 5q8-2 13 7l-3 4M6 6l-4 6q6 10 15 6M9 9a4 4 0 0 0 6 6"/></svg>Blinded review</button>
+<button id="directory"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20v-2a6 5 0 0 1 12 0v2M9 10a3.5 3.5 0 1 1 0-7 3.5 3.5 0 1 1 0 7M16 4a3 3 0 0 1 0 6M18 14q4 1 3 6"/></svg>Patients</button>
+<button id="sample"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 5M8 8h1"/></svg><span>Sample X-rays</span></button>
+<button id="newCase"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>New patient</button>
+<div class="navTitle">Resources</div>
+<button id="modelSettings"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"/></svg>AI model</button>
+<button id="howTo"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>How to add data</button>
+</nav>
+<div class="local"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-5"/></svg>Local workspace</div>
+</header>
 <dialog id="dataGuide" aria-labelledby="guideTitle" style="overflow-wrap:anywhere">
 <div class="bar"><strong id="guideTitle">How to add patient data</strong><button data-close>Close</button></div>
 <ol style="padding-left:20px;line-height:1.65">
 <li>Choose <b>New patient</b>. Enter a unique code, alias and study group, then select <b>Save patient</b>. For an existing record, open <b>Patients</b> and select its code.</li>
 <li>Check the patient code. Choose <b>Add X-rays</b>, select Set 1 or Set 2 and enter the FDI tooth number and known implant length in mm.</li>
-<li>Choose one visit and one PDF or image. For a batch, use up to five distinct files named with visit labels such as <b>preop, imdt, one week, one month, three months</b>.</li>
-<li>Select <b>Import and run YOLOv8</b>. Check the visit labels. Repeat for Set 2. Choose <b>Add set</b> to start Set 3 or another set. The new set is saved after you import its first image. Each set holds up to five visits.</li>
+<li>Choose one visit and one PDF or image. For a batch, use up to five distinct files named with visit labels such as <b>imdt, one week, one month, three months, six months</b>.</li>
+<li>Select <b>Import and run detector</b>. Check the visit labels. Repeat for Set 2. Choose <b>Add set</b> to start Set 3 or another set. The new set is saved after you import its first image. Each set starts at immediate post-op and supports an optional six-month follow-up.</li>
 <li>Review each image under <b>Adjust landmarks &amp; calibration</b>. Check the dimensions, mesial side and points before confirming. Select <b>Save readings</b>.</li>
 </ol>
 <h3>Import from Excel</h3>
@@ -20,65 +36,81 @@
 <pre style="font-size:13px">patient_data/
   patients.xlsx
   case_001/
-    preop.pdf
     imdt.pdf</pre>
 <p>Use one row per patient on the first sheet. Include <b>Index_No, Folder_Name, Tooth_Position, Implant_Length_mm</b>. For example, enter 001, case_001, 35 and 10 for a 10 mm implant at site 35.</p>
 <p>Use exact filenames in up to five visit columns. Leave missing visits blank.</p>
-<code>Preoperative<br>Immediate_Postoperative<br>1_Week_Postoperative<br>1_Month_Postoperative<br>3_Months_Postoperative<br>6_Months_Postoperative</code>
+<code>Immediate_Postoperative<br>1_Week_Postoperative<br>1_Month_Postoperative<br>3_Months_Postoperative<br>6_Months_Postoperative</code>
 <p>Imports fill Set 1. Existing codes are skipped. Add further visits manually. SQLite and patient names are ignored.</p>
 <small>Use de-identified images only. Data stays in this browser profile. Clearing site data removes it.</small></dialog>
-<dialog id="registry">
-<div class="bar"><strong>Patient register</strong><button data-close>Close</button></div>
-<input id="search" type="search" placeholder="Search name, code or study group" aria-label="Search patients">
-<button id="folderImport">Import patient_data folder</button><input type="file" id="folderFiles" webkitdirectory multiple hidden><p id="folderStatus" role="status">Choose the folder containing patients.xlsx and the image folders. SQLite is ignored. Only coded aliases are saved. Use de-identified images.</p>
-<div id="list"></div>
-<div class="bar"><button id="addCase">＋ New patient</button><button id="csv">Confirmed readings ↓ CSV</button></div>
+<dialog id="registry" aria-labelledby="registerTitle">
+<div class="bar"><strong id="registerTitle">Patient register</strong><button data-close>Close</button></div>
+<div class="registerTools"><input id="search" type="search" placeholder="Search code, alias or study group" aria-label="Search patients"><button id="addCase">＋ New patient</button></div>
+<div class="bar registerSummary"><span id="registerCount"></span><span id="registerMessage" role="status"></span></div>
+<div id="list"><table><thead><tr><th>Patient</th><th>Study group</th><th>X-rays</th><th>Last updated</th><th>Actions</th></tr></thead><tbody id="patientRows"></tbody></table>
+<p id="registerEmpty" hidden></p></div>
+<div class="bar registerExports"><button id="folderImport">Import patient_data folder</button><input type="file" id="folderFiles" webkitdirectory multiple hidden><button id="csv">Confirmed readings ↓ CSV</button><button id="researchCsv">Research CSV ↓</button><button id="xlsx">Excel ↓</button><button id="validation">Optional research tools</button></div>
+<p id="folderStatus" role="status">Use de-identified records only. Folder imports skip existing codes. Choose Edit to update an existing patient.</p>
 </dialog>
 <dialog id="patientDetails" aria-labelledby="detailsTitle">
 <div class="bar"><strong id="detailsTitle">Patient details</strong><button data-close>Back to patients</button></div>
 <dl id="patientFacts"></dl>
 <div class="bar"><button id="detailsEdit">Edit details</button><button id="detailsOpen">Open X-rays</button></div>
 </dialog>
-<dialog id="profile">
+<dialog id="profile" aria-labelledby="profileTitle">
 <form id="profileForm">
 <div class="bar"><strong id="profileTitle">New patient</strong><button type="button" data-close>Cancel</button></div>
-<p class="notice">Use coded, de-identified research data only. Records stay in this browser profile and are visible to others using it.</p><label>Patient code<input name="code" maxlength="32" required pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" title="Start with a letter or number. Use letters, numbers, dots, underscores or hyphens."></label>
+<p class="notice">Use coded, de-identified research data only. Records stay in this browser profile and are visible to others using it.</p>
+<div class="codeRow"><label>Patient code<input name="code" maxlength="32" required pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" title="Start with a letter or number. Use letters, numbers, dots, underscores or hyphens."></label><button type="button" id="autoCode" title="Generate next patient code">Auto</button></div>
 <label>De-identified alias<input name="name" maxlength="90" required></label>
-<label>Study group<select name="study"><option value="">Unassigned</option><option>Simvastatin</option><option>Melatonin</option></select></label>
-<p role="alert"></p><button>Save patient</button>
+<div class="params">
+<label>Study group<select name="study"><option value="">Unassigned</option><option>Simvastatin</option><option>Melatonin</option><option>Control</option></select></label>
+<label>Age (years)<input name="age" type="number" min="1" max="120" step="1" placeholder="Optional"></label>
+<label>Sex<select name="sex"><option value="">Unspecified</option><option>Female</option><option>Male</option><option>Other</option></select></label>
+</div>
+<label>Implant system / brand<input name="implant" maxlength="80" placeholder="Optional (e.g. Osstem, Straumann)"></label>
+<label>Clinical notes (de-identified)<textarea name="notes" rows="2" maxlength="400" placeholder="Optional systemic status, smoking, bone quality or protocol notes"></textarea></label>
+<p role="alert"></p><button id="profileSave">Save patient</button>
 </form></dialog>
 <dialog id="upload"><form id="uploadForm">
 <div class="bar"><strong>Add radiographs</strong><button type="button" data-close>Cancel</button></div>
 <h3 id="owner"></h3>
 <label>Series<select name="number"><option value="1">Set 1</option><option value="2">Set 2</option></select></label>
 <div class="params"><label>FDI tooth<input name="tooth" inputmode="numeric" pattern="[1-4][1-8]" maxlength="2" placeholder="35" required></label>
-<label>Implant length (mm)<input name="length" type="number" step="any" min="0.01" max="100" required></label></div>
-<label>Visit<select name="visit"><option value="-1">Identify visits from filenames</option></select></label>
-<label>One image per visit · PDF, PNG, JPEG, BMP or ZIP<input name="files" type="file" multiple required accept=".zip,.pdf,.png,.jpg,.jpeg,.bmp"></label>
-<small>Use names such as preop, imdt, one week, one month and three months. For other filenames select one visit and one file.</small>
-<p role="alert"></p><button>Import and run YOLOv8</button>
+<label>Implant length (mm)<input name="length" type="number" step="any" min="0.01" max="100"></label></div>
+<div class="params"><label>Implant diameter (mm, optional)<input name="diameter" type="number" min="0.01" max="100" step="any"></label><label>Detection threshold (0.10–0.99)<input name="confidence" type="number" min="0.10" max="0.99" step="0.01" value="0.95" required></label></div><small>Enter length or diameter if known, or use grid calibration during review. Scores below 0.95 always require manual placement. A lower threshold permits exploratory review; automatic landmarks require at least 0.95.</small><label>Visit<select name="visit"><option value="-1">Identify visits from filenames</option></select></label>
+<label><input type="checkbox" name="stability" value="yes"> Run optional image-variation stability check</label><label>One image per visit · PDF, PNG, JPEG, BMP or ZIP<input name="files" type="file" multiple required accept=".zip,.pdf,.png,.jpg,.jpeg,.bmp"></label>
+<small>Use names such as imdt, one week, one month, three months and six months. For other filenames select one visit and one file.</small>
+<p role="alert"></p><button>Import and run detector</button>
 </form></dialog>
 <div id="welcome" hidden>
-<div class="eyebrow">DENTAI &nbsp; / &nbsp; RESEARCH WORKSPACE</div>
-<h1>Compare implant radiographs</h1>
-<p>Review two series of five visits, inspect implant candidates and measure bone levels side by side.</p>
-<div class="samples" aria-label="Synthetic X-ray previews">
-<figure><img src="example0.png" alt="Synthetic immediate postoperative radiograph"><figcaption>Immediate post-op</figcaption></figure>
-<figure><img src="example1.png" alt="Synthetic three-month radiograph"><figcaption>3 months</figcaption></figure>
+<div class="bar intro">
+<div><h1>Implant review</h1><p>Compare radiographs across visits and measure marginal bone levels.</p></div>
+<button id="begin"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>New patient</button>
 </div>
-<div class="actions"><button id="begin">＋ Create patient</button><button id="demo">Try synthetic X-rays</button></div>
+<div class="preview">
+<div class="bar"><h2><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M2 12h20"/></svg>Sample comparison</h2><button id="demo">Open sample <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
+<div class="samples" aria-label="Synthetic X-ray previews">
+<figure><img src="example0.png" alt="Synthetic immediate postoperative radiograph"><figcaption><b>A</b>Immediate post-op</figcaption></figure>
+<figure><img src="example1.png" alt="Synthetic three-month radiograph"><figcaption><b>B</b>3 months</figcaption></figure>
+</div>
+<div class="previewNote">Synthetic X-rays for practice only</div>
+</div>
 <div id="welcomeMsg" role="status"></div>
-<div class="privacy"><strong>On this device</strong><p>Files are processed and saved in this browser profile. Anyone using the same profile can access them. Clearing site data removes saved records. Use de-identified data only.</p><small>Experimental research tool · No clinical validation</small></div>
+<div class="notes">
+<div><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-5"/></svg><div><strong>Patient privacy</strong><p>Use de-identified data only. Records are visible to anyone using this browser profile. Clearing site data removes them.</p></div></div>
+<div><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"/></svg><div><strong>Experimental AI</strong><p>The sample uses a model trained on synthetic images. Clinical validation has not been established. Verify all landmarks manually.</p></div></div>
+</div>
 </div>
 <main hidden>
 <div class="bar">
 <div><div class="eyebrow" id="identity"></div><h1 id="patient">Select a patient</h1></div>
-<div class="actions"><button id="toggle" aria-pressed="true">✓ YOLOv8 boxes</button><button id="printPair">Print / PDF</button><button id="editProfile">Edit patient</button><button id="saveReview" disabled>Saved</button><button id="moreSets" hidden>＋ Add set</button><button id="import" disabled>＋ Add X-rays</button></div>
+<div class="actions"><button id="toggle" aria-pressed="true">✓ AI detector boxes</button><button id="printPair">Print / PDF</button><button id="editProfile">Edit patient</button><button id="saveReview" disabled>Saved</button><button id="moreSets" hidden>＋ Add set</button><button id="import" disabled>＋ Add X-rays</button></div>
 </div>
 <div id="status" role="status">Loading local radiographs…</div>
 <div id="compare" hidden>
 <div class="bar tools">
-<strong>Side-by-side review</strong>
+<strong><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h8v16H2zM14 4h8v16h-8z"/></svg>Compare X-rays</strong>
+<a id="recordsLink" href="#records">All X-rays ↓</a>
 <div class="actions">
 <label><input type="checkbox" id="linked" checked> Link zoom &amp; pan</label>
 <button id="lines" aria-pressed="true">✓ Platform</button><button id="focus">Focus implants</button>
@@ -88,12 +120,24 @@
 </div>
 <div id="panels"></div>
 <div id="difference"></div>
-<div class="guide">White line = platform · Red points = estimated crest levels · Positive values point toward the apex. Verify all landmarks before use.<br>Scroll over an image to zoom · Drag to pan · Double-click to fit · Left and right refer to screen position</div>
+<div class="guide">Dashed amber box = below-threshold preview · White line = platform · Red points = estimated crest levels · Positive values point toward the apex. Verify all landmarks before use.<br>Scroll over an image to zoom · Drag to pan · Double-click to fit · Left and right refer to screen position</div>
 </div>
 <template id="pane">
 <article>
 <div class="paneltop"><b></b><select></select><button class="expand" title="Open single image">↗</button></div>
+<div class="candidateReview" hidden>
+<select class="candidateChoice" aria-label="Candidate for manual review"></select>
+<button class="previewMarks">Preview landmarks</button>
+<button class="useDraft" hidden>Use as editable draft</button>
+<span class="previewNotice" role="status"></span>
+</div>
 <div class="view"><img draggable="false"><svg aria-label="Platform and crest estimates"></svg></div>
+<div class="controls">
+<button class="less" title="Zoom out">−</button><button class="scale" title="Fit image"></button><button class="more" title="Zoom in">+</button>
+<label>Brightness<input type="range" min="40" max="200" value="100"></label>
+<label>Contrast<input type="range" min="40" max="250" value="100"></label>
+<button class="clear" title="Reset brightness and contrast">Reset</button>
+</div>
 <div class="readings">
 <div class="result"></div>
 <div class="metrics"></div>
@@ -104,11 +148,14 @@
 <label>Length (mm)<input class="length" type="number" min="0.1" step="0.1" max="100"></label>
 <label>Mesial on<select class="orientation"><option value="left">Left</option><option value="right">Right</option></select></label>
 </div>
-<div class="editrow"><select class="target" aria-label="Landmark to place"><option value="">Pan image</option><option value="0">1 · Left platform edge</option><option value="1">2 · Right platform edge</option><option value="2">3 · Implant apex</option><option value="3">4 · Left bone contact</option><option value="4">5 · Right bone contact</option></select>
-<button class="restore">Undo edits</button></div>
-<p>Choose a landmark and click its position on the X-ray. Check the tooth, image orientation, implant length and all five points.</p>
-<button class="verify">Confirm landmarks</button>
+<div class="params"><label>Calibration method<select class="calibration"><option value="length">Implant length</option><option value="diameter">Implant diameter</option><option value="grid">Known grid spacing</option></select></label><label>Diameter (mm)<input class="diameter" type="number" min="0.01" max="100" step="any"></label><label>Grid spacing (mm)<input class="gridSpacing" type="number" min="0.01" max="100" step="any"></label></div>
+<div class="params"><label>Examiner code<input class="examiner" maxlength="80" placeholder="Required for confirmation"></label><label>Correction notes<input class="notes" maxlength="400" placeholder="Reason / observations"></label></div>
+<div class="editrow"><select class="target" aria-label="Landmark to place"><option value="">Pan image</option><option value="0">1 · Left platform edge</option><option value="1">2 · Right platform edge</option><option value="2">3 · Implant apex</option><option value="3">4 · Left bone contact</option><option value="4">5 · Right bone contact</option><option value="5">Grid point A</option><option value="6">Grid point B</option><option value="7">Reference box upper left</option><option value="8">Reference box lower right</option></select>
+<button class="restore">Restore AI landmarks</button><button class="manual">Manual placement</button></div>
+<p>Choose a landmark and click its position on the X-ray, or drag an existing marker. For grid calibration, mark two points one known spacing apart. For detector training, manually mark the implant bounding box corners and record implant presence. Verify all five anatomical landmarks and calibration.</p>
+<button class="verify">Confirm landmarks</button><button class="annotated">Download annotated PNG</button><p class="precision">Two decimal places are display precision only. Measurement accuracy has not been established.</p>
 </details>
+<details class="researchOptions"><summary>Optional research checks</summary>
 <details class="stability">
 <summary>Reading stability · <strong class="percent"></strong></summary>
 <p class="explain"></p>
@@ -120,34 +167,151 @@
 <label>Mesial (mm)<input class="refM" type="number" step="any" placeholder="Reference"></label>
 <label>Distal (mm)<input class="refD" type="number" step="any" placeholder="Reference"></label>
 </div>
+<div class="params"><label>Reference tool<select class="refTool"><option value="">Select method</option><option>ImageJ</option><option>UTHSCSA ImageTool</option><option>Other independent method</option></select></label><label>Reference examiner<input class="refExaminer" maxlength="80"></label><label>Session / repeat<input class="refSession" maxlength="80" placeholder="e.g. Session 1"></label></div>
+<div class="params"><label>Reference implant presence<select class="truth"><option value="">Not assessed</option><option value="yes">Present</option><option value="no">Absent</option></select></label><label>Patient dataset split<select class="split"><option value="">Unassigned</option><option value="training">Training</option><option value="validation">Validation</option><option value="testing">Testing</option></select></label></div>
+<button class="saveReference">Record independent reference / repeat</button><div class="refHistory"></div>
 <output class="errors" aria-live="polite"></output>
 <p>Smaller errors indicate closer agreement. This comparison applies to this image only.</p>
 <button class="clearRefs">Clear references</button>
 </details>
+</details>
 </div>
 <div class="info"><strong></strong><span></span></div>
-<div class="controls">
-<button class="less" title="Zoom out">−</button><button class="scale" title="Fit image"></button><button class="more" title="Zoom in">+</button>
-<label>Brightness<input type="range" min="40" max="200" value="100"></label>
-<label>Contrast<input type="range" min="40" max="250" value="100"></label>
-<button class="clear" title="Reset brightness and contrast">Reset</button>
-</div>
 </article>
 </template>
-<section><h2>Set 1 <span id="first"></span></h2><div id="row1" class="grid"></div></section>
+<section id="records"><div class="bar galleryTitle"><h2>All X-rays</h2><a href="#compare">Compare ↑</a></div><div class="bar setHeading"><h2>Set 1 <span id="first"></span></h2><button id="previewSet">Preview Set 1 landmarks</button></div>
+<p id="setNotice" role="status"></p><div id="row1" class="grid"></div></section>
 <section><h2>Set 2 <span id="second"></span></h2><div id="row2" class="grid"></div></section>
-<footer><span id="localOnly"><button id="removeCase">Delete local patient</button> &nbsp; Saved in this browser profile only. Use de-identified files.<br></span>Experimental YOLOv8n · Synthetic training · Minimum score 0.50<br>Visit labels come from filenames. Check each box against the original before use. No detection does not rule out an implant.</footer>
+<footer><span id="localOnly"><button id="removeCase">Delete local patient</button> &nbsp; Saved in this browser profile only. Use de-identified files.<br></span><span id="modelHeading">Experimental YOLOv8n</span> | Minimum Confidence Threshold: 0.95 (95%) | AI-Assisted Radiographic Measurement | Manual Landmark Verification Required<br><span id="modelStatus">Training status: Synthetic training · Independent clinical validation: Not established</span><br>Visit labels come from filenames. Check each box against the original before use. No detection does not rule out an implant.</footer>
 </main>
+<dialog id="modelDialog" aria-labelledby="modelTitle">
+<div class="bar"><strong id="modelTitle">AI detector settings</strong><button data-close>Close</button></div>
+<p id="modelInfo">Bundled experimental YOLOv8n · Synthetic training</p>
+<p>Load compatible trained YOLOv8-family ONNX detector weights from a documented source. The model runs locally. The bundled detector is available as a fallback.</p>
+<form id="modelForm">
+<label>ONNX detector file<input name="weights" type="file" accept=".onnx" required></label>
+<label>Model name and version<input name="name" required maxlength="120"></label>
+<label>Training source / publication URL<input name="source" type="url" required></label>
+<label>Training data<select name="training" required><option value="">Select documented training data</option><option>Real annotated IOPA radiographs</option><option>Mixed real panoramic and IOPA radiographs</option><option>Other / unverified training data</option></select></label>
+<div class="params"><label>Square model input size (pixels)<input name="size" type="number" min="32" max="1280" step="32" value="640" required></label><label>Number of classes<input name="classes" type="number" min="1" max="1000" value="1" required></label><label>Implant class indices (0-based, comma separated)<input name="implantClasses" value="0" required></label></div>
+<p><small>Supported output: raw YOLO detection tensor, [1, 4 + classes, predictions], with standard letterbox preprocessing. Pose, classification, segmentation and end-to-end NMS outputs require conversion.</small></p>
+<p id="modelMessage" role="status"></p><button>Load and test detector</button>
+</form><button id="resetModel">Use bundled synthetic detector</button>
+</dialog>
+<dialog id="researchDialog"><div class="bar"><strong>Research validation &amp; reliability</strong><button data-close>Close</button></div>
+<p>Independent references only. Synthetic examples are excluded. Statistics describe entered data, not clinical validation.</p><label>Study group<select id="validationGroup"><option value="">All groups</option><option>Simvastatin</option><option>Melatonin</option><option>Control</option></select></label><label>Dataset split<select id="validationSplit"><option value="testing">Testing (independent)</option><option value="validation">Validation</option><option value="">All assigned and unassigned</option></select></label><button id="runStats">Calculate statistics</button><button id="datasetExport">Export annotated dataset ZIP</button><div id="researchStats" aria-live="polite"></div></dialog>
 <dialog id="zoom">
 <div class="bar"><strong id="filename"></strong><button id="close">Close ×</button></div>
-<img id="large" alt="Selected radiograph">
-<div class="bar"><button id="prev">← Previous</button><button id="swap">Show original</button><a id="save" download>Download PNG</a><button id="next">Next →</button></div>
+<div class="inspection"><div class="largeFrame"><img id="large" alt="Selected radiograph"></div>
+<div id="zoomDetails" class="scanDetails" aria-label="Radiograph details"></div></div>
+<div class="bar"><button id="prev">← Previous</button><button id="swap">Show original</button><button id="reviewScan">Review measurements</button><a id="save" download>Download PNG</a><button id="next">Next →</button></div>
+</dialog>
+<dialog id="imaging" aria-labelledby="imagingTitle">
+<div class="bar"><strong id="imagingTitle">AI Diagnostic</strong><button data-close>Close</button></div>
+<div id="imLayout" role="group" aria-label="Display layout"><button>Split 2D + 3D</button><button>2D Radiograph</button><button>3D Dental Arch</button><button>MPR Slices</button><button>Side-by-Side</button></div>
+<div id="imChart">
+<div class="bar"><b>FDI Odontogram</b><strong id="imSite"></strong></div>
+<div id="imTeeth"></div>
+<div class="bar"><small>Patient right</small><small>Permanent dentition · Reference model</small><small>Patient left</small></div>
+</div>
+<div class="imToolbar" id="imFilters"><button>CLAHE</button><button>Density LUT</button><button>Invert</button><button>FDI Boxes</button><button>Alerts</button><button>Bone Crest</button></div>
+<div id="imGrid">
+<div class="imPanel" id="imPlane">
+<div class="bar"><b>2D Radiograph</b><select id="imVisit" aria-label="Radiograph visit"></select></div>
+<div class="imFrame"><canvas aria-label="Selected dental radiograph"></canvas></div>
+<p id="imScores"></p>
+</div>
+<div class="imPanel" id="imSecond" hidden>
+<div class="bar"><b>Comparison</b><select id="imOther" aria-label="Comparison visit"></select></div>
+<div class="imFrame"><canvas aria-label="Comparison radiograph"></canvas></div>
+<p></p>
+</div>
+<div class="imPanel" id="imSpace">
+<div class="bar"><b id="imKind">3D Dental Arch</b><select id="imJaw" aria-label="Arch"><option>Lower</option><option>Upper</option><option>Both arches</option></select><button id="imReset">Reset view</button></div>
+<canvas id="imCanvas" width="640" height="510" aria-label="Rotatable three-dimensional research view"></canvas>
+<div class="imSliders"><label>Rotation<input id="imYaw" type="range" min="-180" max="180"></label><label>Tilt<input id="imTilt" type="range" min="-90" max="90"></label><label>Zoom<input id="imZoom" type="range" min="60" max="250"></label></div>
+<p id="imNote"></p>
+</div>
+</div>
+<div id="imMpr" hidden><div id="imSlices"></div><p id="imMprNote">Open a de-identified 3D NIfTI volume to see three perpendicular slices. A 2D X-ray has no slice data.</p></div>
+<div class="imToolbar" id="imVolume"><button id="imImport">Open 3D volume (.nii)</button><input id="imFile" type="file" accept=".nii" hidden><button id="imReturn" hidden>3D volume projection</button><small>De-identified NIfTI-1 only · Local preview · No patient linkage</small></div>
+<div id="imError" role="alert"></div>
+<details><summary>Research context and limitations</summary>
+<p>Katsumata’s 2023 review discusses image classification, locating structures with boxes, tracing regions through segmentation and reducing artifacts in dental CBCT. Here, the 2D view shows the existing implant detector and landmark review. The interactive 3D arch illustrates tooth positions. It is not a reconstruction of this patient. The density palette maps brightness, not calibrated bone density. Alerts flag review status only. They do not diagnose disease, segment anatomy or remove artifacts.</p>
+<p>MPR uses file axes. The volume projection uses sampled maximum intensity. Image orientation and patient identity are unverified. Do not use this view for diagnosis or measurement.</p>
+<a href="https://doi.org/10.1016/j.jdsr.2023.09.004" target="_blank" rel="noopener noreferrer">Read the review ↗</a></details>
+</dialog>
+<dialog id="progressDialog" class="studyWindow" aria-labelledby="progressTitle">
+<div class="bar"><strong id="progressTitle">Study progress</strong><button data-close>Close</button></div>
+<div class="bar studyTop"><b id="studyPatient"></b><select id="studySet" aria-label="Study set"></select></div>
+<div id="visitTimeline" aria-label="Follow-up timeline"></div>
+<div id="studyTabs" role="group" aria-label="Study tools"><button>Bone levels</button><button>Align X-rays</button><button>AI vs manual</button></div>
+<div id="trendPanel">
+<div class="bar"><b>Verified bone levels · mm</b><select id="trendMode" aria-label="Measurement type"><option>Bone level</option><option>Change from baseline</option></select></div>
+<div id="trendPlot"></div>
+<div class="studyScroll"><table><thead><tr><th>Visit</th><th>Mesial</th><th>Distal</th><th>Mean</th><th>Mean change</th></tr></thead><tbody id="trendRows"></tbody></table></div>
+</div>
+<div id="alignPanel" hidden>
+<div class="bar"><b id="alignTitle"></b><button id="autoAlign">Auto-align</button></div>
+<div id="alignMessage" role="status"></div>
+<div id="alignBody"><canvas id="alignCanvas" aria-label="Baseline and selected follow-up overlay"></canvas>
+<div id="alignControls">
+<label>Follow-up opacity <output></output><input type="range" min="0" max="100" value="50"></label>
+<label>Horizontal <output></output><input type="range" min="-100" max="100" step=".1" value="0"></label>
+<label>Vertical <output></output><input type="range" min="-100" max="100" step=".1" value="0"></label>
+<label>Rotation <output></output><input type="range" min="-180" max="180" step=".1" value="0"></label>
+<label>Scale <output></output><input type="range" min="10" max="400" step=".1" value="100"></label>
+<button id="alignReset">Reset overlay</button>
+<p>Check the alignment visually. Adjustments affect this preview only. Original scans, landmarks and measurements stay unchanged.</p>
+</div></div></div>
+<div id="pairPanel" hidden>
+<div class="bar"><b id="pairTitle"></b><select id="pairSession" aria-label="Independent reference session"></select></div>
+<div class="studyScroll"><table><thead><tr><th>Level (mm)</th><th>Original AI</th><th>Verified review</th><th>Manual reference</th><th>AI − manual</th></tr></thead><tbody id="pairRows"></tbody></table></div>
+<p id="pairNote"></p>
+</div>
+<p id="studyNote"></p>
+</dialog>
+<dialog id="blindDialog" class="studyWindow" aria-labelledby="blindTitle">
+<div class="bar"><strong id="blindTitle">Blinded review</strong><button id="blindExit">Exit review</button></div>
+<p>Randomized scans from the current patient. Group, visit order, AI outputs and previous readings are hidden. Check for identifying text embedded in the image before sharing this screen.</p>
+<div id="blindBody"><div>
+<div class="blindToolbar" id="blindModes" role="group" aria-label="Blinded measurement mode">
+<button type="button" data-mode="pan" aria-pressed="true">Pan / Zoom</button>
+<button type="button" data-mode="cal">Calibrate (2 pts)</button>
+<button type="button" data-mode="mesial">Mesial (2 pts)</button>
+<button type="button" data-mode="distal">Distal (2 pts)</button>
+<button type="button" id="blindClearLines">Clear lines</button>
+</div>
+<div id="blindStage" class="view"><img id="blindImage" alt="Unannotated radiograph" draggable="false"><svg id="blindSvg" aria-label="Blinded measurement overlay"></svg></div>
+<div class="controls" id="blindControls">
+<button type="button" id="blindZoomOut" title="Zoom out">−</button><button type="button" id="blindZoomFit" class="scale" title="Fit image">100%</button><button type="button" id="blindZoomIn" title="Zoom in">+</button>
+<label>Brightness<input type="range" id="blindBright" min="40" max="200" value="100"></label>
+<label>Contrast<input type="range" id="blindContrast" min="40" max="250" value="100"></label>
+<button type="button" id="blindResetImg" title="Reset brightness and contrast">Reset</button>
+</div>
+<div class="bar"><strong id="blindCount"></strong><span id="blindCalInfo"></span><a id="blindDownload" download>Download original</a></div>
+</div>
+<form id="blindForm">
+<b>Independent reference</b>
+<label>Examiner code<input required maxlength="80" name="examiner" autocomplete="off"></label>
+<label>Session ID<input required maxlength="80" name="session" autocomplete="off"></label>
+<label>Measurement tool<select name="tool" required><option value="">Select tool</option><option>In-app blinded caliper</option><option>ImageJ</option><option>UTHSCSA ImageTool</option><option>Other independent method</option></select></label>
+<label>Calibration reference (mm)<input id="blindRefMM" type="number" min="0.01" max="100" step="any" placeholder="Known length, diameter or grid" autocomplete="off"></label>
+<div class="blindSigns"><label>Mesial (mm)<input name="mesial" required type="number" step="any" autocomplete="off"></label><button type="button" id="blindSignM" title="Toggle positive (apical) or negative (coronal) sign">+</button></div>
+<div class="blindSigns"><label>Distal (mm)<input name="distal" required type="number" step="any" autocomplete="off"></label><button type="button" id="blindSignD" title="Toggle positive (apical) or negative (coronal) sign">+</button></div>
+<button type="submit">Save reference &amp; continue</button> <button type="button" id="blindSkip">Skip</button>
+</form></div>
+<p id="blindMessage" role="status"></p>
 </dialog>
 <script src="fflate.js"></script>
 <script src="ort.wasm.min.js"></script>
-<script src="analysis.js"></script>
-<script src="storage.js?v=14"></script>
-<script src="readings.js?v=12"></script>
-<script src="register.js?v=14"></script>
-<script src="series.js?v=14"></script>
+<script src="analysis.js?v=18"></script>
+<script src="research.js?v=3"></script>
+<script src="storage.js?v=20"></script>
+<script src="readings.js?v=22"></script>
+<script src="register.js?v=20"></script>
+<script src="series.js?v=28"></script>
+<script src="arch.js?v=1"></script>
+<script src="imaging.js?v=3"></script>
+<script src="progress.js?v=4"></script>
 </html>

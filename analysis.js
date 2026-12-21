@@ -1,5 +1,91 @@
 // Fixed-size CPU inference. Only static assets are fetched. Input files stay local.
-let net;
+let net,localDetector;
+const BUNDLED_MODEL={name:'Experimental YOLOv8n',training:'Synthetic training',source:'Bundled implant.onnx',size:192,classes:1,implantClasses:[0]};
+const modelFor=mode=>mode==='bundled'?BUNDLED_MODEL:localDetector?.metadata||BUNDLED_MODEL;
+function configureOrt(){
+  ort.env.wasm.numThreads=1;
+  ort.env.wasm.wasmPaths=new URL('./',document.baseURI).href;
+}
+function checkDetectorOutput(output,classes){
+  if(!output||output.dims.length!==3||output.dims[0]!==1||output.dims[1]!==4+classes||output.dims[2]<=0)
+    throw Error('Unsupported ONNX output. Export raw YOLO detection output [1, 4 + classes, predictions], without NMS.');
+  return output;
+}
+async function localModelSession(bytes,metadata){
+  configureOrt();
+  const session=await ort.InferenceSession.create(new Uint8Array(bytes),{executionProviders:['wasm']});
+  try{
+    if(session.inputNames.length!==1||session.outputNames.length!==1)throw Error('A single image input and detection output are required.');
+    const input=new ort.Tensor('float32',new Float32Array(3*metadata.size**2),[1,3,metadata.size,metadata.size]);
+    const results=await session.run({[session.inputNames[0]]:input});
+    checkDetectorOutput(results[session.outputNames[0]],metadata.classes);
+    return session;
+  }catch(err){await session.release();throw err;}
+}
+function modelStorage(action,value){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('DentAI-model-settings-v1',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('settings');
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const db=req.result,tx=db.transaction('settings',action==='read'?'readonly':'readwrite'),store=tx.objectStore('settings');
+      const request=action==='read'?store.get('detector'):action==='delete'?store.delete('detector'):store.put(value,'detector');
+      tx.oncomplete=()=>{db.close();resolve(request.result);};
+      tx.onabort=()=>{db.close();reject(tx.error||request.error);};
+    };
+  });
+}
+function refreshModelStatus(message=''){
+  const name=localDetector?localDetector.metadata.name+' · Training source (declared): '+localDetector.metadata.training:'Bundled experimental YOLOv8n · Synthetic training';
+  document.getElementById('modelInfo').textContent=name+(message?' · '+message:'');
+  document.getElementById('modelStatus').textContent=name+' · Independent clinical validation: Not established';
+  document.getElementById('modelHeading').textContent=localDetector?localDetector.metadata.name:'Experimental YOLOv8n';
+}
+async function initDetectorSettings(){
+  const dialog=document.getElementById('modelDialog'),form=document.getElementById('modelForm'),message=document.getElementById('modelMessage');
+  document.getElementById('modelSettings').onclick=()=>dialog.showModal();
+  document.getElementById('resetModel').onclick=async()=>{
+    try{
+      await modelStorage('delete');const previous=localDetector;localDetector=null;
+      if(previous)await previous.session.release();refreshModelStatus();message.textContent='Bundled model selected.';
+    }catch(err){message.textContent=err.message;}
+  };
+  form.onsubmit=async e=>{
+    e.preventDefault();form.inert=true;message.textContent='Checking the selected ONNX detector locally…';
+    let session;
+    try{
+      const data=new FormData(form),file=data.get('weights'),size=Number(data.get('size')),classes=Number(data.get('classes'));
+      const implantClasses=data.get('implantClasses').split(',').map(v=>v.trim());
+      if(!implantClasses.length||implantClasses.some(v=>!/^\d+$/.test(v)||Number(v)>=classes))throw Error('Enter valid zero-based implant class indices.');
+      if(!file.size||file.size>250000000)throw Error('Select an ONNX file smaller than 250 MB.');
+      const bytes=await file.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+      const metadata={name:data.get('name').trim(),source:data.get('source'),training:data.get('training'),size,classes,implantClasses:[...new Set(implantClasses.map(Number))],hash};
+      if(!metadata.name)throw Error('Enter a detector name.');
+      session=await localModelSession(bytes,metadata);
+      await modelStorage('write',{metadata,bytes});
+      const previous=localDetector;localDetector={session,metadata};session=null;
+      if(previous)await previous.session.release();
+      refreshModelStatus();message.textContent='Model loaded and saved in this browser. Training provenance is supplied by the examiner; independent validation remains unestablished.';
+    }catch(err){if(session)await session.release();message.textContent=err.message;}
+    finally{form.inert=false;}
+  };
+  try{
+    const saved=await modelStorage('read');
+    if(saved){localDetector={metadata:saved.metadata,session:await localModelSession(saved.bytes,saved.metadata)};refreshModelStatus();}
+  }catch(err){refreshModelStatus('Saved detector could not be loaded; bundled detector is active.');message.textContent=err.message;}
+}
+const DEFAULT_CONFIDENCE=.95;
+const confidenceThreshold=value=>Number.isFinite(Number(value))&&value!==''&&value!=null
+  ?Math.min(.99,Math.max(.10,Number(value))):DEFAULT_CONFIDENCE;
+const acceptanceThreshold=value=>Math.max(DEFAULT_CONFIDENCE,confidenceThreshold(value));
+const candidateBoxes=r=>r.candidates||r.boxes||[];
+const acceptedBoxes=r=>candidateBoxes(r).filter(b=>b.score>=acceptanceThreshold(r.threshold));
+const scoreText=r=>{
+  const candidates=candidateBoxes(r);
+  return candidates.length?candidates.map(b=>Number(b.score).toPrecision(7)+' ('+
+    (b.score>=acceptanceThreshold(r.threshold)?'AI candidate':b.score>=confidenceThreshold(r.threshold)?'manual review':'below threshold · manual review')+')').join(', '):
+    'No candidate ≥ 0.10 · manual placement available';
+};
 const clamp=(n,max)=>Math.min(max,Math.max(0,n));
 function canvasAt(w,h){
   if(w*h>20000000||!w||!h)throw Error('Use images smaller than 20 megapixels.');
@@ -51,29 +137,33 @@ function blur(a,w,h,sigma){
   }
   return out;
 }
-async function infer(a,w,h){
-  if(!net){
-    ort.env.wasm.numThreads=1;
-    ort.env.wasm.wasmPaths=new URL('./',document.baseURI).href;
+async function infer(a,w,h,mode){
+  const custom=mode!=='bundled'&&localDetector;
+  if(!custom&&!net){
+    configureOrt();
     net=ort.InferenceSession.create('implant.onnx',{executionProviders:['wasm']}).catch(e=>{net=null;throw e});
   }
-  const session=await net;
-  const bg=blur(a,w,h,30*w/640),mom=blur(a.map(n=>n*n),w,h,30*w/640);
-  const s=192/Math.max(w,h),dw=Math.round(w*s),dh=Math.round(h*s);
-  const padX=Math.floor((192-dw)/2),padY=Math.floor((192-dh)/2),n=192*192;
+  const session=custom?custom.session:await net,metadata=custom?custom.metadata:BUNDLED_MODEL;
+  const size=metadata.size,s=size/Math.max(w,h),dw=Math.round(w*s),dh=Math.round(h*s);
+  const padX=Math.floor((size-dw)/2),padY=Math.floor((size-dh)/2),n=size*size;
   const x=new Float32Array(3*n).fill(114/255);
+  const bg=custom?null:blur(a,w,h,30*w/640),mom=custom?null:blur(a.map(n=>n*n),w,h,30*w/640);
   for(let y=0;y<dh;y++)for(let u=0;u<dw;u++){
-    const i=Math.floor((y+.5)*h/dh)*w+Math.floor((u+.5)*w/dw);
-    x[(y+padY)*192+u+padX]=clamp(120+45*(a[i]-bg[i])/Math.sqrt(Math.max(100,mom[i]-bg[i]**2)),255)/255;
+    const i=Math.min(h-1,Math.floor((y+.5)*h/dh))*w+Math.min(w-1,Math.floor((u+.5)*w/dw));
+    x[(y+padY)*size+u+padX]=custom?clamp(a[i],255)/255:clamp(120+45*(a[i]-bg[i])/Math.sqrt(Math.max(100,mom[i]-bg[i]**2)),255)/255;
   }
   x.copyWithin(n,0,n);x.copyWithin(2*n,0,n);
-  const data=(await session.run({images:new ort.Tensor('float32',x,[1,3,192,192])})).predictions.data;
-  const count=data.length/5,candidates=[],boxes=[];
+  const input=new ort.Tensor('float32',x,[1,3,size,size]);
+  const results=await session.run({[session.inputNames[0]]:input});
+  const output=checkDetectorOutput(results[session.outputNames[0]],metadata.classes);
+  const data=output.data,count=output.dims[2],candidates=[],boxes=[];
   for(let i=0;i<count;i++){
-    const score=data[i+4*count];if(score<.5)continue;
+    const score=Math.max(...metadata.implantClasses.map(c=>data[i+(4+c)*count]));
+    if(!Number.isFinite(score)||score<.10||score>1)continue;
     const x=(data[i]-padX)/s,y=(data[i+count]-padY)/s,dx=data[i+2*count]/s/2,dy=data[i+3*count]/s/2;
+    if(![x,y,dx,dy].every(Number.isFinite)||dx<=0||dy<=0)continue;
     const xyxy=[x-dx,y-dy,x+dx,y+dy].map((v,k)=>Math.round(clamp(v,k%2?h:w)));
-    candidates.push({score,xyxy});
+    if(xyxy[2]>xyxy[0]&&xyxy[3]>xyxy[1])candidates.push({score,xyxy});
   }
   for(const candidate of candidates.sort((a,b)=>b.score-a.score)){
     const [x,y,r,b]=candidate.xyxy;
@@ -161,11 +251,15 @@ async function analyzeFile(file,meta,slot){
   if(modelCanvas.height>2400)throw Error('Unusual aspect ratio. Crop the image first.');
   const w=640,h=modelCanvas.height;
   modelCanvas.getContext('2d').drawImage(raw,0,0,w,h);
-  const gray=blur(grayscale(modelCanvas),w,h,2);
-  const boxes=await infer(gray,w,h);
+  const pixels=grayscale(modelCanvas),gray=blur(pixels,w,h,2);
+  const model=modelFor(meta.detector);
+  const threshold=confidenceThreshold(meta.confidence);
+  let candidates=[],inferenceError=null;
+  try{candidates=await infer(model===BUNDLED_MODEL?gray:pixels,w,h,meta.detector);}catch(err){inferenceError=String(err.message||err);}
+  const boxes=candidates.filter(b=>b.score>=acceptanceThreshold(threshold));
   const hint=boxes.length===1?landmarks(gray,w,h,boxes[0].xyxy,meta.tooth):null;
   let stability=null;
-  if(hint?.points.length===5){
+  if(meta.stability==='yes'&&hint?.points.length===5){
     const level=m=>m&&measure({points:m.points,tooth:meta.tooth,length:10,orientation:'left'});
     const base=level(hint);
     if(base){
@@ -182,11 +276,11 @@ async function analyzeFile(file,meta,slot){
   const original=raw.toDataURL('image/png'),ctx=raw.getContext('2d');
   const digest=await crypto.subtle.digest('SHA-256',ctx.getImageData(0,0,raw.width,raw.height).data);
   const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
-  for(const box of boxes){
+  for(const box of candidates){
     const [x,y]=scale(box.xyxy),[r,b]=scale(box.xyxy.slice(2));
-    box.xyxy=[x,y,r,b];ctx.strokeStyle='#15eaca';ctx.lineWidth=Math.max(2,raw.width/260);ctx.strokeRect(x,y,r-x,b-y);
+    box.xyxy=[x,y,r,b];if(box.score<threshold)continue;ctx.strokeStyle=box.score>=acceptanceThreshold(threshold)?'#15eaca':'#ffbe55';ctx.lineWidth=Math.max(2,raw.width/260);ctx.strokeRect(x,y,r-x,b-y);
   }
-  return {name:file.name,slot,stage:slot,site:meta.tooth,length:meta.length,boxes,hint,stability,hash,original,overlay:boxes.length?raw.toDataURL():original};
+  return {name:file.name,slot,stage:slot,site:meta.tooth,length:meta.length,diameter:meta.diameter||'',model:structuredClone(model),threshold,candidates,boxes,hint,stability,inferenceError,hash,original,overlay:candidates.some(b=>b.score>=threshold)?raw.toDataURL():original};
 }
 async function processFiles(inputs,meta){
   const files=[];let total=0;
@@ -203,6 +297,7 @@ async function processFiles(inputs,meta){
   if(files.length<1||files.length>5)throw Error('Choose one to five radiographs.');
   if(meta.visit!=='-1'&&files.length!==1)throw Error('Select one image for an explicit visit.');
   const slots=files.map(f=>meta.visit==='-1'?stageOf(f.name):Number(meta.visit));
+  if(slots.includes(0))throw Error('Choose postoperative radiographs only. Remove preoperative files from this batch.');
   if(slots.includes(-1)||new Set(slots).size!==slots.length)throw Error('Unable to match visit names. Add one image and choose the visit.');
   const result=[];
   for(const [i,f] of files.entries()){

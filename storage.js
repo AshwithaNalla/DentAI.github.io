@@ -23,8 +23,10 @@ const listRecords=()=>runStore(false,(store,done)=>{
   const rows=[];
   store.openCursor().onsuccess=({target:{result:c}})=>{
     if(!c)return done(rows.sort((a,b)=>b.updated-a.updated));
-    const {patient:name,code,id,study,updated,first,second}=c.value;
-    rows.push({name,code,id,study,updated,count:setsOf(c.value).flat().length});c.continue();
+    const {patient:name,code,id,study,age,sex,implant,updated,review}=c.value;
+    const scans=setsOf(c.value).flat();
+    const verified=scans.filter(r=>review?.marks?.[r.hash]?.verified).length;
+    rows.push({name,code,id,study,age,sex,implant,updated,count:scans.length,verified});c.continue();
   };
 });
 async function api(url,options={}){
@@ -35,30 +37,41 @@ async function api(url,options={}){
   if(action==='scans')rows=await processFiles(options.body.getAll('files'),data);
   if(!action&&options.method!=='DELETE'){
     if(!/^[a-z0-9][a-z0-9_.-]{0,31}$/i.test(data.code)||!data.name.trim())throw Error('Choose a code and an alias.');
+    if(data.age&&!(Number(data.age)>=1&&Number(data.age)<=120))throw Error('Enter an age between 1 and 120 years.');
   }
   return runStore(true,(store,done,fail)=>{
+    const details={age:String(data.age||'').trim(),sex:data.sex||'',implant:String(data.implant||'').trim(),notes:String(data.notes||'').trim()};
     if(!id){
-      const record={key:data.code.toLowerCase(),code:data.code,patient:data.name.trim(),study:data.study,version:0,updated:Date.now(),first:[],second:[],review:{}};
+      const record={key:data.code.toLowerCase(),code:data.code,patient:data.name.trim(),study:data.study,...details,version:0,updated:Date.now(),first:[],second:[],review:{}};
       store.add(record).onsuccess=e=>done({id:e.target.result});return;
     }
     store.get(id).onsuccess=e=>{
       const p=e.target.result;
       if(!p||p.version!==Number(data.version))return fail(Error('Patient changed in another tab. Reopen the patient.'));
       if(options.method==='DELETE'){store.delete(id);return done(true);}
-      if(action==='review')p.review={marks:data.marks,references:data.references};
+      if(action==='review')p.review={...p.review,marks:data.marks,references:data.references,referenceHistory:data.referenceHistory,referenceMetadata:data.referenceMetadata,splits:data.splits};
+      else if(action==='reference'){
+        const {key,entry}=data;
+        const scan=postoperative(setsOf(p).flat()).find(r=>r.hash+'/'+(p.review.marks?.[r.hash]?.tooth||r.site)===key);
+        if(!scan||!entry.examiner||!entry.session||!entry.tool||![entry.mesial,entry.distal].every(Number.isFinite))return fail(Error('Invalid reference or scan.'));
+        const history=p.review.referenceHistory??={};
+        const entries=history[key]??=[];
+        if(entries.some(r=>r.examiner===entry.examiner&&r.session===entry.session))return fail(Error('Examiner and session already recorded.'));
+        entries.push(entry);
+      }
       else if(action==='scans'){
         const num=Number(data.number);
         if(num===setsOf(p).length+1)(p.extra??=[]).push([]);
         const set=setsOf(p)[num-1];
         if(!set)return fail(Error('Invalid set number.'));
-        if(set.length+rows.length>5||set.some(a=>rows.some(r=>a.slot===r.slot)))return fail(Error('Set full or visit already filled.'));
+        if(visitCount(set)+rows.length>5||set.some(a=>rows.some(r=>a.slot===r.slot)))return fail(Error('Set full or visit already filled.'));
         const seen=new Set(setsOf(p).flat().map(x=>x.hash));
         for(const row of rows){
           if(seen.has(row.hash))return fail(Error('Duplicate X-ray. No changes saved.'));
           seen.add(row.hash);set.push(row);
         }
         set.sort((a,b)=>a.slot-b.slot);
-      }else Object.assign(p,{key:data.code.toLowerCase(),code:data.code,patient:data.name.trim(),study:data.study});
+      }else Object.assign(p,{key:data.code.toLowerCase(),code:data.code,patient:data.name.trim(),study:data.study,...details});
       p.version++;p.updated=Date.now();store.put(p);done({id,version:p.version});
     };
   });
@@ -74,7 +87,7 @@ async function csvExport(){
       const m=p.review.marks?.[r.hash];
       if(!m?.verified)continue;
       const v=measure(m);if(!v)continue;
-      lines.push([p.code,p.study,j+1,labels[r.stage],m.tooth,Number(m.length),v.mesial.toFixed(3),v.distal.toFixed(3),v.mean.toFixed(3)]);
+      lines.push([p.code,p.study,j+1,labels[r.stage],m.tooth,Number(m.length),v.mesial.toFixed(2),v.distal.toFixed(2),v.mean.toFixed(2)]);
     }
   }
   const a=document.createElement('a');
@@ -95,7 +108,7 @@ async function demo(){
         if(!response.ok)throw Error('Could not load sample X-rays. Please try again.');
         return new File([await response.blob()],name+'.png',{type:'image/png'});
       }));
-      sampleRows=await processFiles(files,{visit:'-1',tooth:'35',length:'10'});
+      sampleRows=await processFiles(files,{visit:'-1',tooth:'35',length:'10',stability:'yes',detector:'bundled'});
     }
     displayRecord({sample:true,patient:'Synthetic example',first:sampleRows,second:[],review:{}});
   }catch(err){msg.textContent=err.message;}
@@ -142,7 +155,7 @@ folderPicker.onchange=async()=>{
   dialog.oncancel=e=>e.preventDefault();
   try{
     const index=await readIndex(files.get('patients.xlsx'));
-    const visits=['Preoperative','Immediate_Postoperative','1_Week_Postoperative','1_Month_Postoperative','3_Months_Postoperative','6_Months_Postoperative'];
+    const visits=[null,'Immediate_Postoperative','1_Week_Postoperative','1_Month_Postoperative','3_Months_Postoperative','6_Months_Postoperative'];
     const pending=[],used=new Set();
     for(const row of index){
       let code=row.Index_No;
@@ -153,7 +166,7 @@ folderPicker.onchange=async()=>{
       if(!/^[1-4][1-8]$/.test(tooth)||!(Number(length)>0&&Number(length)<=50))throw Error('Check tooth and length for '+code);
       const first=[];
       for(const [slot,key] of visits.entries()){
-        if(!row[key])continue;
+        if(!key||!row[key])continue;
         const file=files.get(row.Folder_Name+'/'+row[key]);
         if(!file||!/[.](pdf|png|jpg|jpeg|bmp)$/i.test(file.name))throw Error('Missing or unsupported '+key+' for '+code);
         msg.textContent='Processing '+code+' · '+labels[slot]+'…';
@@ -163,6 +176,7 @@ folderPicker.onchange=async()=>{
         scan.name=code+'-'+slot+'.png';
         first.push(scan);
       }
+      if(!first.length&&row.Preoperative)continue;
       if(!first.length||first.length>5)throw Error('Expected one to five visits for '+code);
       pending.push({code,key:code.toLowerCase(),patient:'Patient '+code,study:'',version:0,updated:Date.now(),first,second:[],review:{}});
     }
@@ -170,7 +184,7 @@ folderPicker.onchange=async()=>{
     directory=await api('');
     $('search').value='';
     showList();
-    msg.textContent='Imported '+pending.length+' patients. Skipped '+(index.length-pending.length)+' existing codes.';
+    msg.textContent='Imported '+pending.length+' patients. Skipped '+(index.length-pending.length)+' existing codes or preoperative-only rows.';
   }catch(err){msg.textContent=err.message;}
   finally{dialog.inert=false;dialog.oncancel=null;}
 };

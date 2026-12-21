@@ -1,5 +1,6 @@
 // Marks use native image coordinates throughout zoom, pan and display adjustments.
 const marks=new Map();
+const previewByScan=new WeakMap();
 const references=new Map();
 const referenceKey=p=>p.current.hash+'/'+p.reading.tooth;
 function showReferences(p){
@@ -22,7 +23,7 @@ function renderAccuracy(p,v){
   const edited=p.reading.edited||p.current.site!==p.reading.tooth;
   field(p,'percent').textContent=edited?'N/A · edited':stabilityText(p.current);
   field(p,'explain').textContent=edited?'The test applies only to the original automatic landmarks.':
-    !s?'No complete automatic landmark set for this image.':
+    !s?'Optional stability check was not run, or no complete automatic landmarks were available.':
     s.passed+' of '+s.total+' variations kept both levels within '+(s.tolerance*100)+'% of the implant length'+
     (v?' ('+(p.reading.length*s.tolerance).toFixed(2)+' mm)':'')+
     ' of the original reading. The test varies contrast, noise and box position. '+
@@ -55,16 +56,31 @@ function initAccuracy(p){
 let linesVisible=true;
 const defaults=r=>({
   tooth:r.site,length:r.length||'',orientation:['2','3'].includes(r.site[0])?'left':'right',
-  points:structuredClone(r.hint?.points||[]),edited:false,verified:false
+  points:structuredClone(acceptedBoxes(r).length===1?r.hint?.points||[]:[]),edited:false,verified:false,
+  diameter:r.diameter||'',calibration:'length',gridSpacing:'',examiner:'',notes:'',history:[]
 });
+const readingFields=['tooth','length','orientation','diameter','calibration','gridSpacing','examiner','notes'];
 const field=(p,name)=>p.el.querySelector('.'+name);
 function loadReading(p,r){
   if(!marks.has(r.hash))marks.set(r.hash,defaults(r));
   p.reading=marks.get(r.hash);
+  p.proposal=previewByScan.get(r)||null;
+  const choice=field(p,'candidateChoice');
+  choice.replaceChildren(...candidateBoxes(r).map((box,i)=>new Option(
+    'Candidate '+(i+1)+' · '+Number(box.score).toPrecision(7),i)));
+  if(p.proposal)choice.value=p.proposal.index;
+  field(p,'previewNotice').textContent='';
+  if(p.reading.calibration==null&&p.reading.verified)p.reading.legacyVerified=true;
+  for(const key of readingFields)if(p.reading[key]==null)p.reading[key]=defaults(r)[key];
+  p.reading.history??=[];
+  // Legacy confirmed readings keep their original verification and provenance.
+  if(!p.reading.verified&&!p.reading.edited&&!acceptedBoxes(r).length)p.reading.points=[];
+  loadResearchFields(p);
   showReferences(p);
+  field(p,'researchOptions').open=false;
   field(p,'accuracy').open=false;
   field(p,'stability').open=false;
-  for(const key of ['tooth','length','orientation'])field(p,key).value=p.reading[key];
+  for(const key of readingFields)field(p,key).value=p.reading[key];
   field(p,'target').value='';
   p.el.querySelector('details').open=true;
   p.el.querySelector('svg').replaceChildren();
@@ -73,24 +89,85 @@ function loadReading(p,r){
 function refreshMarks(p){
   dirty();
   for(const q of panes)if(q.reading===p.reading){
-    if(q!==p)for(const key of ['tooth','length','orientation'])field(q,key).value=p.reading[key];
-    showReferences(q);
+    if(q!==p)for(const key of readingFields)field(q,key).value=p.reading[key];
+    showReferences(q);loadResearchFields(q);
     if(q.w)renderReading(q);
   }
+  for(const q of panes)if(q.reading!==p.reading&&q.w)renderReading(q);
+  refreshScanDetails();
+}
+// A manually requested preview never enters marks, reports or verification.
+async function previewCandidate(p){
+  const source=p.current,choice=field(p,'candidateChoice'),index=choice.value;
+  const tooth=p.reading.tooth;
+  const proposal=await calculatePreview(source,index,tooth);
+  if(source!==p.current||choice.value!==index||tooth!==p.reading.tooth)return;
+  setScanPreview(source,proposal);
+  linesVisible=true;updateLines();
+}
+function setScanPreview(source,proposal){
+  if(proposal)previewByScan.set(source,proposal);
+  else previewByScan.delete(source);
+  for(const pane of panes)if(pane.current===source){
+    pane.proposal=proposal;
+    field(pane,'previewNotice').textContent='';
+    if(proposal){
+      field(pane,'candidateChoice').value=proposal.index;
+      field(pane,'target').value='';pane.view.style.cursor='';
+    }
+  }
+}
+async function calculatePreview(source,index,tooth){
+  const box=candidateBoxes(source)[index];
+  if(!box||!(/^[1-4][1-8]$/).test(tooth))throw Error('Select a candidate and enter the FDI tooth first.');
+  const image=new Image();
+  image.src=source.original;await image.decode();
+  const w=640,h=Math.max(1,Math.round(w*image.naturalHeight/image.naturalWidth));
+  const canvas=canvasAt(w,h);
+  canvas.getContext('2d').drawImage(image,0,0,w,h);
+  const sx=image.naturalWidth/w,sy=image.naturalHeight/h;
+  const rect=box.xyxy.map((n,i)=>Math.round(n/(i%2?sy:sx)));
+  const hint=landmarks(blur(grayscale(canvas),w,h,2),w,h,rect,tooth);
+  if(!hint?.points?.length||hint.points.length!==5)throw Error('No complete proposal. Choose another candidate or place landmarks manually.');
+  const scale=([x,y])=>[x*sx,y*sy];
+  return {index,points:hint.points.map(scale),traces:hint.traces.map(t=>t.map(scale)),score:box.score};
 }
 function initReading(p){
-  initAccuracy(p);
-  for(const key of ['tooth','length','orientation'])field(p,key).oninput=e=>{
+  const clearPreview=()=>{
+    setScanPreview(p.current,null);updateLines();
+  };
+  field(p,'candidateChoice').onchange=clearPreview;
+  field(p,'previewMarks').onclick=async()=>{
+    if(p.proposal)return clearPreview();
+    const button=field(p,'previewMarks');
+    button.disabled=true;
+    try{await previewCandidate(p);}
+    catch(err){field(p,'previewNotice').textContent=err.message;}
+    finally{button.disabled=false;}
+  };
+  field(p,'useDraft').onclick=()=>{
+    if(!p.proposal||p.reading.verified||p.reading.points.slice(0,5).some(Boolean))return;
+    const m=p.reading;
+    p.proposal.points.forEach((pt,i)=>m.points[i]=pt);
+    m.edited=true;m.verified=false;m.legacyVerified=false;
+    m.notes=[m.notes,'Manual candidate selection · score '+p.proposal.score+' · review draft'].filter(Boolean).join(' — ');
+    field(p,'notes').value=m.notes;
+    clearPreview();p.el.querySelector('details').open=true;refreshMarks(p);
+  };
+  initAccuracy(p);initResearchFields(p);
+  for(const key of readingFields)field(p,key).oninput=e=>{
     const m=p.reading;
     m[key]=e.target.value;
     if(key==='tooth'){
+      clearPreview();
       m.orientation=['2','3'].includes(m.tooth[0])?'left':'right';
       field(p,'orientation').value=m.orientation;
     }
-    m.verified=false;
+    m.verified=false;if(!['examiner','notes'].includes(key))m.edited=true;m.legacyVerified=false;
     refreshMarks(p);
   };
   field(p,'target').onchange=()=>{
+    clearPreview();
     p.view.style.cursor=field(p,'target').value?'crosshair':'';
   };
   p.el.querySelector('details').ontoggle=e=>{
@@ -98,11 +175,26 @@ function initReading(p){
     if(p.w)renderReading(p);
   };
   field(p,'restore').onclick=()=>{
-    Object.assign(p.reading,defaults(p.current));
+    const {history,examiner,notes}=p.reading;
+    Object.assign(p.reading,defaults(p.current),{history,examiner,notes,legacyVerified:false});
     loadReading(p,p.current);refreshMarks(p);
   };
+  field(p,'manual').onclick=()=>{
+    clearPreview();
+    p.reading.points=[];p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;
+    field(p,'target').value='0';p.view.style.cursor='crosshair';refreshMarks(p);
+  };
+  field(p,'annotated').onclick=()=>downloadAnnotated(p);
   field(p,'verify').onclick=()=>{
-    p.reading.verified=!p.reading.verified;
+    if(!p.reading.verified&&(!measure(p.reading)||!p.reading.examiner.trim()))return;
+    p.reading.verified=!p.reading.verified;p.reading.legacyVerified=false;
+    if(p.reading.verified){
+      const m=p.reading;
+      m.verifiedAt=new Date().toISOString();
+      m.history.push({at:m.verifiedAt,examiner:m.examiner,notes:m.notes,points:structuredClone(m.points),
+        calibration:m.calibration,length:m.length,diameter:m.diameter,gridSpacing:m.gridSpacing,
+        tooth:m.tooth,orientation:m.orientation,measurement:measure(m),edited:m.edited});
+    }
     if(p.reading.verified)p.el.querySelector('details').open=false;
     refreshMarks(p);
   };
@@ -114,13 +206,13 @@ function placeLandmark(p,e){
   const x=(e.clientX-r.left)*p.w/r.width,y=(e.clientY-r.top)*p.h/r.height;
   if(x<0||x>=p.w||y<0||y>=p.h)return true;
   p.reading.points[+pick.value]=[x,y];
-  p.reading.edited=true;p.reading.verified=false;dirty();
+  p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;dirty();
   pick.value='';p.view.style.cursor='';
   linesVisible=true;updateLines();
   refreshMarks(p);
   return true;
 }
-function measure(m){
+function legacyMeasure(m){
   const [a,b,tip,left,right]=m.points;
   if(!a||!b||!tip||!left||!right||!(m.length>0&&m.length<=100)||!(/^[1-4][1-8]$/).test(m.tooth))return null;
   const dx=b[0]-a[0],dy=b[1]-a[1],width=Math.hypot(dx,dy);
@@ -128,10 +220,42 @@ function measure(m){
   if(width<2||length<5||dx<=0)return null;
   const depth=pt=>((pt[1]-a[1])*dx-(pt[0]-a[0])*dy)/width;
   if(Math.abs(depth(tip))<2)return null;
-  const scale=m.length/length;
-  const mm=pt=>depth(pt)*Math.sign(depth(tip))*scale;
+  const scale=m.length/length,mm=pt=>depth(pt)*Math.sign(depth(tip))*scale;
   const [mesial,distal]=m.orientation==='left'?[mm(left),mm(right)]:[mm(right),mm(left)];
   return {mesial,distal,mean:(mesial+distal)/2,scale};
+}
+function measure(m){
+  if(m.legacyVerified||(m.verified&&!m.calibration))return legacyMeasure(m);
+  const [a,b,tip,left,right,g1,g2]=m.points;
+  if(!a||!b||!tip||!left||!right||!(/^[1-4][1-8]$/).test(m.tooth))return null;
+  const width=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const center=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const length=Math.hypot(tip[0]-center[0],tip[1]-center[1]);
+  if(width<2||length<5)return null;
+  const axis=[(tip[0]-center[0])/length,(tip[1]-center[1])/length];
+  const method=m.calibration||'length';
+  const known=Number(method==='grid'?m.gridSpacing:method==='diameter'?m.diameter:m.length);
+  const pixels=method==='grid'?(g1&&g2?Math.hypot(g2[0]-g1[0],g2[1]-g1[1]):0):method==='diameter'?width:length;
+  if(!(known>0&&known<=100)||!(pixels>=2))return null;
+  const scale=known/pixels;
+  const mm=(pt,edge)=>((pt[0]-edge[0])*axis[0]+(pt[1]-edge[1])*axis[1])*scale;
+  const l=mm(left,a),r=mm(right,b);
+  const [mesial,distal]=m.orientation==='left'?[l,r]:[r,l];
+  return {mesial,distal,mean:(mesial+distal)/2,scale};
+}
+function updatePoint(p,index,e){
+  const r=p.img.getBoundingClientRect();
+  const x=(e.clientX-r.left)*p.w/r.width,y=(e.clientY-r.top)*p.h/r.height;
+  if(x<0||x>=p.w||y<0||y>=p.h)return;
+  p.reading.points[index]=[x,y];
+  p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;
+  refreshMarks(p);
+}
+function nearbyPoint(p,e){
+  if(!p.el.querySelector('details').open||!p.w)return -1;
+  const bounds=p.img.getBoundingClientRect();
+  return p.reading.points.findIndex(pt=>pt&&Math.hypot(
+    bounds.left+pt[0]*bounds.width/p.w-e.clientX,bounds.top+pt[1]*bounds.height/p.h-e.clientY)<12);
 }
 function renderReading(p){
   const m=p.reading,r=p.current;
@@ -141,6 +265,64 @@ function renderReading(p){
   svg.setAttribute('viewBox','0 0 '+p.view.clientWidth+' '+p.view.clientHeight);
   svg.replaceChildren();
   const map=([x,y])=>[(x/p.w-p.x)*w+p.view.clientWidth/2,(y/p.h-p.y)*h+p.view.clientHeight/2];
+  const eligible=!m.verified&&!m.points.slice(0,5).some(Boolean)&&candidateBoxes(r).length>0;
+  if(!eligible&&p.proposal)setScanPreview(r,null);
+  const preview=p.proposal;
+  field(p,'candidateReview').hidden=!eligible;
+  field(p,'previewMarks').textContent=preview?'Dismiss preview':'Preview landmarks';
+  field(p,'useDraft').hidden=!preview;
+  if(preview)field(p,'previewNotice').textContent=previewLabel(preview)+' · Manual review required';
+  svg.style.visibility=linesVisible?'visible':'hidden';
+  drawLandmarks(svg,preview?{...m,points:preview.points,edited:false}:m,
+    preview?{hint:preview,reviewBox:reviewBox(r,preview,boxes)}:r,map,p.el.querySelector('details').open);
+  const v=measure(m);
+  renderAccuracy(p,v);
+  field(p,'verify').disabled=!v||(!m.verified&&!m.examiner.trim());
+  field(p,'verify').textContent=m.verified?'Reopen review':'Confirm landmarks';
+  const result=field(p,'result');
+  renderLevels(result,v,r);
+  const baseline=baselineChange(state,r,m,v,marks);
+  field(p,'metrics').textContent=v?'Tooth '+m.tooth+' · '+(m.legacyVerified?'legacy length':m.calibration)+' calibration · '+v.scale.toFixed(4)+' mm/px'+
+    (baseline?' · Verified baseline change M '+baseline.mesial.toFixed(2)+' / D '+baseline.distal.toFixed(2)+' / mean '+baseline.mean.toFixed(2)+' mm':''):'';
+  field(p,'annotated').disabled=!m.verified||!v;
+  field(p,'review').textContent=v?(m.verified?'Examiner confirmed · '+(m.examiner||'legacy record'):'Provisional · '+(m.edited?'Edited':'Estimated')+' · Manual verification required'):
+    r.stage===0&&!acceptedBoxes(r).length?'Preoperative · No platform reading':'Set tooth, calibration and all five anatomical landmarks to measure.';
+  field(p,'review').classList.toggle('verified',m.verified);
+  const [one,two]=panes.map(q=>q.reading);
+  $('difference').textContent=one?.verified&&two?.verified&&measure(one)&&measure(two)&&one.tooth===two.tooth&&one!==two?
+    'Tooth '+one.tooth+' · Mean level change (right − left) '+(measure(two).mean-measure(one).mean).toFixed(2)+' mm':'';
+}
+function updateLines(){
+  $('lines').textContent=(linesVisible?'✓ ':'')+'Platform';
+  $('lines').setAttribute('aria-pressed',linesVisible);
+  panes.forEach(renderReading);
+  refreshScanDetails();
+}
+document.getElementById('lines').onclick=()=>{linesVisible=!linesVisible;updateLines();};
+
+function renderLevels(container,current,r){
+  const prior=current?null:originalMeasurement(r);
+  const values=current||prior;
+  container.replaceChildren();
+  if(prior){
+    const note=document.createElement('small');
+    note.textContent='Original AI estimate only · Not accepted for measurement';
+    container.append(note);
+  }
+  for(const [title,n] of [['Mesial',values?.mesial],['Distal',values?.distal],['Mean',values?.mean]]){
+    const cell=document.createElement('div'),num=document.createElement('strong');
+    num.textContent=Number.isFinite(n)?roundMM(n)+' mm':'—';
+    cell.append(title,num);
+    container.append(cell);
+  }
+}
+
+// The stored overlay already includes boxes meeting the configured threshold.
+function reviewBox(r,preview,enabled){
+  const candidate=candidateBoxes(r)[preview.index];
+  return enabled&&candidate&&candidate.score<confidenceThreshold(r.threshold)?candidate.xyxy:null;
+}
+function drawLandmarks(svg,m,r,map,edit){
   const point=m.points.map(pt=>pt?map(pt):undefined);
   const [a,b,tip,l,d]=point;
   function add(tag,props,txt){
@@ -152,49 +334,54 @@ function renderReading(p){
   function line(pts,extra={}){
     add('polyline',{points:pts.map(x=>x.join(',')).join(' '),stroke:'white','stroke-width':1.45,fill:'none',...extra});
   }
-  const edit=p.el.querySelector('details').open;
-  svg.style.visibility=linesVisible||edit?'visible':'hidden';
+
+  if(r.reviewBox){
+    const [x,y]=map(r.reviewBox),[right,bottom]=map(r.reviewBox.slice(2));
+    add('rect',{x,y,width:right-x,height:bottom-y,stroke:'#ffbe55','stroke-width':1.7,'stroke-dasharray':'6 4',fill:'none'});
+  }
   if(a&&b){
     const dx=b[0]-a[0],dy=b[1]-a[1],width=Math.hypot(dx,dy)||1;
     line([[a[0]-.7*dx,a[1]-.7*dy],[b[0]+.7*dx,b[1]+.7*dy]]);
-    for(const pt of [l,d])if(pt){
-      const s=((pt[0]-a[0])*dx+(pt[1]-a[1])*dy)/(width*width);
-      line([pt,[a[0]+s*dx,a[1]+s*dy]],{'stroke-dasharray':'3 2',stroke:'#ffdb64'});
+    if(tip){
+      const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],len=Math.hypot(tip[0]-mid[0],tip[1]-mid[1]);
+      if(len>0){
+        const axis=[(tip[0]-mid[0])/len,(tip[1]-mid[1])/len];
+        for(const [pt,edge] of [[l,a],[d,b]])if(pt){
+          const depth=(pt[0]-edge[0])*axis[0]+(pt[1]-edge[1])*axis[1];
+          line([pt,[pt[0]-depth*axis[0],pt[1]-depth*axis[1]]],{'stroke-dasharray':'3 2',stroke:'#ffdb64'});
+        }
+      }
     }
   }
-  if(!m.edited)r.hint?.traces.forEach((pts,i)=>line([point[3+i],...pts.map(map)],{'stroke-width':1.1}));
+  if(edit&&point[7]&&point[8]){const [x,y]=point[7], [x2,y2]=point[8];add('rect',{x:Math.min(x,x2),y:Math.min(y,y2),width:Math.abs(x2-x),height:Math.abs(y2-y),stroke:'#ffbe55','stroke-dasharray':'4 3',fill:'none'});}
+  if(!m.edited)r.hint?.traces?.forEach((pts,i)=>point[3+i]&&line([point[3+i],...pts.map(map)],{'stroke-width':1.1}));
   point.forEach((pt,i)=>{
     if(!pt)return;
     const [cx,cy]=pt;
-    if(i<3&&!edit)return;
+    if(i>=5&&!edit)return;
     add('circle',{cx,cy,r:i<3?4:4.2,fill:i<3?'#38dec9':'#ff273a',stroke:'#fff','stroke-width':.8});
-    const label=i<3?String(i+1):((i===3)===(m.orientation==='left')?'M':'D');
-    add('text',{x:cx+(i===3?-19:7),y:cy-7,fill:'white',stroke:'#08101e','stroke-width':3,'paint-order':'stroke','font-size':13,'font-weight':'bold'},label);
+    const label=i>=7?'B'+(i-6):i>=5?'G'+(i-4):i<3?String(i+1):((i===3)===(m.orientation==='left')?'M':'D');
+    add('text',{x:cx+([ -14,7,7,-19,7 ][i]??7),y:cy+(i<2?18:-8),fill:'white',stroke:'#08101e','stroke-width':3,'paint-order':'stroke','font-size':13,'font-weight':'bold'},label);
   });
-  const v=measure(m);
-  renderAccuracy(p,v);
-  field(p,'verify').disabled=!v;
-  field(p,'verify').textContent=m.verified?'Reopen review':'Confirm landmarks';
-  const result=field(p,'result');
-  result.replaceChildren();
-  if(v){
-    for(const [title,n] of [['Mesial',v.mesial],['Distal',v.distal],['Mean',v.mean]]){
-      const cell=document.createElement('div'),num=document.createElement('strong');
-      num.textContent=n.toFixed(2)+' mm';
-      cell.append(title,num);result.append(cell);
-    }
+}
+function imageLandmarks(img,r,m){
+  const frame=img.parentElement;
+  frame.querySelector('svg')?.remove();
+  img.onload=null;
+  const proposal=visiblePreview(r,m);
+  if(proposal){
+    m={...m,points:proposal.points,edited:false};
+    r={hint:proposal,reviewBox:reviewBox(r,proposal,img.id==='large'?enlarged:boxes)};
   }
-  field(p,'metrics').textContent=v?'Tooth '+m.tooth+' · '+Number(m.length)+' mm implant · '+v.scale.toFixed(4)+' mm/px':'';
-  field(p,'review').textContent=v?(m.verified?'Examiner confirmed':(m.edited?'Edited':'Estimated')+' · Check platform, contacts and mesial side'):
-    r.stage===0&&!r.boxes.length?'Preoperative · No platform reading':'Set tooth, length and five landmarks to measure.';
-  field(p,'review').classList.toggle('verified',m.verified);
-  const [one,two]=panes.map(q=>q.reading);
-  $('difference').textContent=one?.verified&&two?.verified&&one.tooth===two.tooth&&one!==two?
-    'Tooth '+one.tooth+' · Mean level change (right − left) '+(measure(two).mean-measure(one).mean).toFixed(2)+' mm':'';
+  if(!linesVisible||!m.points.slice(0,5).some(Boolean))return;
+  const paintOverlay=()=>{
+    if(!img.naturalWidth)return;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const width=frame.classList.contains('visitImage')?300:640;
+    svg.setAttribute('viewBox','0 0 '+width+' '+width*img.naturalHeight/img.naturalWidth);
+    svg.setAttribute('aria-hidden','true');
+    drawLandmarks(svg,m,r,pt=>pt.map(n=>n*width/img.naturalWidth),false);
+    frame.append(svg);
+  };
+  if(img.complete)paintOverlay();else img.onload=paintOverlay;
 }
-function updateLines(){
-  $('lines').textContent=(linesVisible?'✓ ':'')+'Platform';
-  $('lines').setAttribute('aria-pressed',linesVisible);
-  panes.forEach(renderReading);
-}
-document.getElementById('lines').onclick=()=>{linesVisible=!linesVisible;updateLines();};

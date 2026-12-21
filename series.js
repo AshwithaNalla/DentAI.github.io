@@ -1,8 +1,11 @@
 const $ = id => document.getElementById(id);
 const labels = ['Preoperative','Immediate post-op','1 week','1 month','3 months','6 months'];
-let state, boxes=false, selected=0, enlarged=true;
+let state, boxes=true, selected=0, enlarged=true;
 const setsOf=p=>[p.first,p.second,...(p.extra||[])];
+// Preserve stored visit IDs, including archived preoperative scans.
+const postoperative=rows=>rows.filter(r=>(r.stage??r.slot)!==0);
 const all=()=>setsOf(state).flat();
+const visitCount=rows=>postoperative(rows).length;
 const setNumber=r=>setsOf(state).findIndex(rows=>rows.includes(r))+1;
 function status(text,error=false){
   $('status').textContent=text;
@@ -11,11 +14,122 @@ function status(text,error=false){
 function imageSource(r,show){
   return show ? r.overlay:r.original;
 }
+function scanMeasurements(value){
+  return value?'M '+roundMM(value.mesial)+' mm · D '+roundMM(value.distal)+' mm · Mean '+roundMM(value.mean)+' mm':'Unavailable';
+}
+function renderScanDetails(container,r){
+  const stored=marks.get(r.hash),m=stored||defaults(r);
+  const ai=originalMeasurement(r),current=measure(m);
+  const baseline=baselineChange(state,r,m,current,marks);
+  const calibration=m.legacyVerified?'Legacy length':({length:'Implant length',diameter:'Implant diameter',grid:'Radiographic grid'}[m.calibration]||'Implant length');
+  const length=m.length||r.length,diameter=m.diameter||r.diameter;
+  const model=r.model||{name:'Experimental YOLOv8n (legacy)',training:'Synthetic training'};
+  const fields=[
+    ['File',r.name],
+    ['Tooth / mesial side',(m.tooth||r.site||'Unspecified')+' / '+(m.orientation||'Unspecified')],
+    ['Implant length',length?length+' mm':'Unspecified'],
+    ['Implant diameter',diameter?diameter+' mm':'Unspecified'],
+    ['Calibration',calibration+(m.calibration==='grid'&&m.gridSpacing?' · '+m.gridSpacing+' mm spacing':'')+(current?' · '+current.scale.toFixed(4)+' mm/px':'')],
+    ['AI model',model.name],
+    ['Training',model.training],
+    ['Detection threshold',r.threshold==null?'0.50 (legacy)':Number(r.threshold).toFixed(2)],
+    ['Candidates',r.inferenceError?'Inference failed · manual placement available':scoreText(r)],
+    ['Original AI reading',scanMeasurements(ai)],
+    ['Current reading',scanMeasurements(current)],
+    ['Baseline change',r.stage===1?'Postoperative baseline':scanMeasurements(baseline)],
+    ['Review',m.verified?'Verified':current?'Provisional · verification required':'Incomplete · manual landmarks required'],
+    ['Examiner',m.examiner||'Unrecorded'],
+    ['Verified on',m.verifiedAt?new Date(m.verifiedAt).toLocaleString():'Unrecorded'],
+    ['Correction notes',m.notes||'—']
+  ];
+  const levels=document.createElement('div');
+  levels.className='result';
+  renderLevels(levels,current,r);
+  container.replaceChildren(levels);
+  for(const [label,value] of fields){
+    const row=document.createElement('span'),key=document.createElement('span'),text=document.createElement('span');
+    row.className='scanFact';key.className='scanLabel';text.className='scanValue';
+    key.textContent=label;text.textContent=value;row.append(key,text);container.append(row);
+  }
+}
+function visiblePreview(r,m){
+  return linesVisible&&!m.verified&&!m.points.slice(0,5).some(Boolean)&&previewByScan.get(r);
+}
+function confidenceLabel(score){
+  return Number.isFinite(score)?(score*100).toFixed(2)+'% · '+score.toPrecision(7):'Unavailable';
+}
+function previewLabel(proposal){
+  return 'Preview only · Confidence '+confidenceLabel(proposal.score);
+}
+function updateSetButton(){
+  const eligible=postoperative(state.first).filter(r=>{
+    const m=marks.get(r.hash)||defaults(r);
+    return !m.verified&&!m.points.slice(0,5).some(Boolean)&&candidateBoxes(r).length;
+  });
+  $('previewSet').hidden=!eligible.length;
+  $('previewSet').textContent=linesVisible&&eligible.length&&eligible.every(r=>previewByScan.has(r))?'Dismiss Set 1 previews':'Preview Set 1 landmarks';
+  return eligible;
+}
+const autoPreviewed=new WeakSet();
+$('previewSet').onclick=()=>showSetPreviews(false);
+async function showSetPreviews(initial){
+
+  const patient=state,eligible=updateSetButton();
+  const dismiss=!initial&&linesVisible&&eligible.every(r=>previewByScan.has(r));
+  $('previewSet').disabled=true;
+  $('setNotice').textContent=initial?'Loading landmark previews…':'';
+  try{
+    let failed=0;
+    for(const r of eligible){
+      if(dismiss){setScanPreview(r,null);continue;}
+      if(previewByScan.has(r))continue;
+      const boxes=candidateBoxes(r);
+      const index=boxes.reduce((best,b,i)=>b.score>boxes[best].score?i:best,0);
+      const m=marks.get(r.hash)||defaults(r),tooth=m.tooth;
+      try{
+        const proposal=await calculatePreview(r,index,tooth);
+        if(state!==patient)return;
+        const latest=marks.get(r.hash)||defaults(r);
+        if(latest.tooth===tooth&&!latest.verified&&!latest.points.slice(0,5).some(Boolean)&&!previewByScan.has(r))setScanPreview(r,proposal);
+      }catch{failed++;}
+    }
+    if(state!==patient)return;
+    if(!dismiss&&!initial)linesVisible=true;
+    $('setNotice').textContent='';
+    updateLines();
+    if($('zoom').open)inspect();
+    if(failed)$('setNotice').textContent=failed+' visit(s) need manual placement. No complete preview was available.';
+  }finally{$('previewSet').disabled=false;}
+};
+function refreshScanDetails(){
+  if(!state)return;
+  updateSetButton();
+  const scans=all();
+  for(const tile of document.querySelectorAll('main section [data-scan]')){
+    const r=scans[Number(tile.dataset.scan)];
+    if(!r)continue;
+    if(tile.classList.contains('scanDetails'))renderScanDetails(tile,r);
+    else updateVisitCard(tile,r);
+  }
+  if($('zoom').open&&all()[selected])renderScanDetails($('zoomDetails'),all()[selected]);
+}
+function updateVisitCard(tile,r){
+  const m=marks.get(r.hash)||defaults(r),v=measure(m);
+  imageLandmarks(tile.querySelector('img'),r,m);
+  renderLevels(tile.querySelector('.result'),v,r);
+  const tag=tile.querySelector('.reviewTag');
+  const preview=visiblePreview(r,m);
+  const scores=candidateBoxes(r).map(b=>b.score).filter(Number.isFinite);
+  const score=preview?preview.score:scores.length?Math.max(...scores):null;
+  tile.querySelector('.visitConfidence').textContent=(scores.length>1&&!preview?'Top confidence ':'Confidence ')+confidenceLabel(score);
+  tag.textContent=preview?'Preview · Manual review':m.verified&&v?'Verified':v?'Provisional':'Needs landmarks';
+  tag.classList.toggle('confirmed',!!(m.verified&&v));
+}
 function draw(){
   for(const key of ['import','editProfile','saveReview','localOnly'])$(key).hidden=!!state.sample;
   document.querySelectorAll('main section').forEach(el=>el.hidden=!!state.sample);
-  $('sample').textContent=state.sample?'Reset sample':'Sample X-rays';
-  $('identity').textContent=state.sample?'SYNTHETIC X-RAYS   /   PRACTICE ONLY':'PATIENT '+state.code+'   /   '+(state.study||'No group');
+  $('sample').querySelector('span').textContent=state.sample?'Reset sample':'Sample X-rays';
+  $('identity').textContent=state.sample?'SYNTHETIC X-RAYS   /   PRACTICE ONLY':['PATIENT '+state.code,state.study||'No group',state.age?state.age+' yrs':'',state.sex||'',state.implant||''].filter(Boolean).join('   /   ');
   $('compare').hidden=!all().length;
   if(all().length)setupComparison();
   $('import').disabled=false;
@@ -23,18 +137,20 @@ function draw(){
   document.querySelectorAll('section.extraSet').forEach(el=>el.remove());
   $('editProfile').disabled=false;
   $('patient').textContent=state.patient;
-  $('toggle').textContent=(boxes?'✓ ':'')+'YOLOv8 boxes';
+  $('toggle').textContent=(boxes?'✓ ':'')+'AI detector boxes';
   $('toggle').setAttribute('aria-pressed',boxes);
   $('import').textContent='＋ Add X-rays';
-  const total=all().length;
-  const found=all().filter(r=>r.boxes.length).length;
-  status(total+' / '+(setsOf(state).length*5)+' X-rays loaded  ·  '+found+' with implant candidates  ·  Select an image to inspect');
+  const total=visitCount(all());
+  const found=postoperative(all()).filter(r=>acceptedBoxes(r).length).length;
+  status(total+' / '+(setsOf(state).length*5)+' postoperative X-rays loaded  ·  '+found+' with implant candidates  ·  Select an image to inspect');
   if(state.sample){
     $('row1').replaceChildren();$('row2').replaceChildren();
     status('Practice on two synthetic images. Changes are temporary and excluded from patient exports.');
     return;
   }
-  for(const [j,series] of setsOf(state).entries()){
+  updateSetButton();$('setNotice').textContent='';
+  for(const [j,rows] of setsOf(state).entries()){
+    const series=postoperative(rows);
     const key=['first','second'][j]||'set'+(j+1);
     if(j>=2){
       const section=document.createElement('section');
@@ -46,39 +162,74 @@ function draw(){
     $(key).textContent=(sites.length?'Site '+sites.join(', ')+'   ·   ':'')+series.length+' / 5';
     const row=$('row'+(j+1));
     row.replaceChildren();
-    for(let i=0;i<5;i++){
-      const r=series[i],tile=document.createElement('button');
+    row.parentElement.querySelector('.visitRecord')?.remove();
+    const record=document.createElement('div');
+    record.className='visitRecord';record.hidden=true;
+
+    row.classList.toggle('vacant',!series.length);
+    if(!j)document.querySelector('.galleryTitle a').hidden=!all().length;
+    const slots=[1,2,3,4];
+    if(series.some(r=>(r.slot??r.stage)===5))slots.push(5);
+    for(const slot of slots){
+      const r=series.find(r=>(r.slot??r.stage)===slot),tile=document.createElement('button');
       if(!r){
         tile.className='empty';
-        tile.textContent='＋ X-ray '+(i+1);
-        tile.onclick=()=>openUpload(j+1);
+        tile.textContent=series.length>=5?'No radiograph · '+labels[slot]:'＋ '+labels[slot];
+        tile.disabled=series.length>=5;
+        tile.onclick=()=>openUpload(j+1,slot);
       }else{
-        tile.className='card';
+        const card=document.createElement('div');
+        card.className='visitCard';card.dataset.scan=all().indexOf(r);
+        const label=labels[r.stage]||r.name;
+        tile.className='visitImage';
         tile.title=r.name;
-        const im=new Image(),title=document.createElement('strong'),score=document.createElement('span');
-        im.src=imageSource(r,boxes);
-        im.alt=r.name;
-        title.textContent=labels[r.stage]||r.name;
-        score.textContent=r.boxes.length?'Score  '+r.boxes.map(b=>b.score.toFixed(2)).join(', '):'No detection ≥ 0.50';
-        if(r.boxes.length) score.className='score';
-        const stability=document.createElement('span');
-        stability.className='tileStability';
-        stability.textContent='Reading stability · '+stabilityText(r);
-        tile.append(im,title,score,stability);
+        tile.setAttribute('aria-label','Enlarge '+label+' in Set '+(j+1));
+        const im=new Image();
+        im.src=imageSource(r,boxes);im.alt=r.name;
+        tile.append(im);
         tile.onclick=()=>{selected=all().indexOf(r);enlarged=boxes;inspect();$('zoom').showModal();};
+        card.innerHTML='<h3></h3><div class="visitConfidence"></div><div class="result"></div><div class="visitActions"><span class="reviewTag"></span><button aria-expanded="false">Details</button></div>';
+        card.querySelector('h3').textContent=label;
+        const more=card.querySelector('button');
+        more.onclick=()=>{
+          const opening=more.getAttribute('aria-expanded')!=='true';
+          row.querySelectorAll('.visitActions button').forEach(b=>b.setAttribute('aria-expanded','false'));
+          record.replaceChildren();record.hidden=!opening;
+          if(!opening)return;
+          more.setAttribute('aria-expanded','true');
+          const heading=document.createElement('h3'),details=document.createElement('div');
+          heading.textContent='Set '+(j+1)+' · '+label;
+          details.className='scanDetails';details.dataset.scan=card.dataset.scan;
+          record.append(heading,details);renderScanDetails(details,r);
+          row.append(record);
+          const top=card.offsetTop;
+          [...row.children].find(c=>c!==record&&c.offsetTop>top)?.before(record);
+          record.scrollIntoView({block:'nearest'});
+        };
+        card.prepend(tile);updateVisitCard(card,r);
+        row.append(card);
+        continue;
       }
       row.append(tile);
     }
+  }
+  if(!autoPreviewed.has(state)){
+    autoPreviewed.add(state);
+    if(updateSetButton().length)showSetPreviews(true);
   }
 }
 function inspect(){
   const items=all();
   selected=(selected+items.length)%items.length;
   const r=items[selected];
-  $('filename').textContent='Set '+setNumber(r)+'  /  '+r.name;
+  $('filename').textContent=(r.stage===0?'Archive':'Set '+setNumber(r))+'  /  '+labels[r.stage]+'  /  '+r.name;
   $('large').src=$('save').href=imageSource(r,enlarged);
+  const m=marks.get(r.hash)||defaults(r),preview=visiblePreview(r,m);
+  if(preview)$('filename').textContent+=' · '+previewLabel(preview);
+  imageLandmarks($('large'),r,m);
   $('save').download='IOPA-'+(selected+1)+(enlarged?'-YOLO':'-original')+'.png';
-  $('swap').textContent=enlarged?'Show original':'Show YOLOv8';
+  $('swap').textContent=enlarged?'Hide detector boxes':'Show detector boxes';
+  renderScanDetails($('zoomDetails'),r);
 }
 $('next').onclick=()=>{selected++;inspect();};
 $('prev').onclick=()=>{selected--;inspect();};
@@ -88,6 +239,12 @@ $('zoom').onkeydown=e=>{
 };
 $('swap').onclick=()=>{enlarged=!enlarged;inspect();};
 $('close').onclick=()=>$('zoom').close();
+$('reviewScan').onclick=()=>{
+  const p=panes[0];if(!p)return;
+  $('zoom').close();p.index=selected;showImage(p);
+  p.el.querySelector('details').open=true;
+  comparison.scrollIntoView({block:'start',behavior:'smooth'});
+};
 $('toggle').onclick=()=>{if(state){boxes=!boxes;draw();}};
 const panes=[];
 const comparison=$('compare');
@@ -140,13 +297,12 @@ function showImage(p){
   p.img.onload=()=>{
     p.w=p.img.naturalWidth;p.h=p.img.naturalHeight;
     p.el.querySelector('.info span').textContent=p.w+' × '+p.h+' px';
-    if(changed && r.boxes.length) focusImplant(p);
+    if(changed && acceptedBoxes(r).length) focusImplant(p);
     else paint(p);
   };
   p.img.alt=r.name;
   p.img.src=imageSource(r,boxes);
-  p.el.querySelector('.info strong').textContent=r.boxes.length?
-    'Implant candidates  '+r.boxes.length+'   ·   Score '+r.boxes.map(b=>b.score.toFixed(2)).join(', '):'No detection ≥ 0.50';
+  p.el.querySelector('.info strong').textContent=(r.model?.name||'Experimental YOLOv8n (legacy)')+' · '+(r.inferenceError?'Model unavailable · ':'')+scoreText(r);
   p.el.querySelector('.info').title=r.name;
 }
 function createPane(side,index){
@@ -173,13 +329,16 @@ function createPane(side,index){
     const r=view.getBoundingClientRect();
     zoomAt(p,Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*.003),(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
   },{passive:false});
-  let drag;
+  let drag,landmark=-1;
   view.onpointerdown=e=>{
     if(!e.isPrimary||placeLandmark(p,e))return;
+    landmark=nearbyPoint(p,e);
+    if(landmark>=0){view.setPointerCapture(e.pointerId);return;}
     view.setPointerCapture(e.pointerId);
     drag=[e.clientX,e.clientY];
   };
   view.onpointermove=e=>{
+    if(landmark>=0&&e.isPrimary){updatePoint(p,landmark,e);return;}
     if(!drag||!e.isPrimary||!p.w)return;
     const [w,h]=size(p);
     for(const q of linked(p)){
@@ -189,7 +348,7 @@ function createPane(side,index){
     }
     drag=[e.clientX,e.clientY];
   };
-  view.onlostpointercapture=()=>{drag=null;};
+  view.onlostpointercapture=()=>{drag=null;landmark=-1;};
   $('panels').append(el);
   p.observer=new ResizeObserver(()=>paint(p));p.observer.observe(view);
   return p;
@@ -197,22 +356,25 @@ function createPane(side,index){
 function setupComparison(){
   comparison.hidden=false;
   if(!panes.length){
-    const first=setsOf(state).find(rows=>rows.length);
-    const left=Math.max(0,first.findIndex(r=>r.stage===1));
-    const match=state.second.findIndex(r=>r.stage===first[left].stage);
-    const right=state.first.length&&match>=0?state.first.length+match:all().length-1;
+    const scans=all();
+    const active=postoperative(scans);
+    const first=active[0]||scans[0];
+    const left=scans.indexOf(first);
+    const match=active.find(r=>r!==first&&r.stage===first.stage);
+    const right=scans.indexOf(match||active.at(-1)||scans.at(-1));
     panes.push(createPane('Left',left),createPane('Right',right));
   }
+  $('recordsLink').hidden=!!state.sample;
   for(const p of panes){
     p.select.replaceChildren(...all().map((r,i)=>new Option(
-      'Set '+setNumber(r)+(r.site?' · Site '+r.site:'')+' · '+(labels[r.stage]||r.name),i)));
+      (r.stage===0?'Archive · former set '+setNumber(r):'Set '+setNumber(r))+(r.site?' · Site '+r.site:'')+' · '+(labels[r.stage]||r.name),i)));
     showImage(p);
   }
 }
 $('reset').onclick=()=>panes.forEach(resetView);
 $('focus').onclick=()=>panes.forEach(focusImplant);
 function focusImplant(p){
-    const box=p.current.boxes[0];
+    const box=acceptedBoxes(p.current)[0]||candidateBoxes(p.current)[0];
     if(!box||!p.w){resetView(p);return;}
     const [x,y,x2,y2]=box.xyxy;
     p.x=(x+x2)/(2*p.w);p.y=(y+y2)/(2*p.h);
@@ -251,7 +413,7 @@ window.addEventListener('beforeprint',()=>{
     const view=el.querySelector('.view');
     const width=330,height=Math.min(480,Math.ceil(width*p.h/p.w)||480);
     el.querySelector(".view").style.aspectRatio=width+"/"+height;
-    if(p.w)renderReading({...p,el,view:{clientWidth:width,clientHeight:height},zoom:1,x:.5,y:.5});
+    if(p.w)renderReading({...p,proposal:null,el,view:{clientWidth:width,clientHeight:height},zoom:1,x:.5,y:.5});
     pair.append(el);
   }
   comparison.insertBefore(pair,$('difference'));
