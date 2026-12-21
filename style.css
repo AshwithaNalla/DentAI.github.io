@@ -715,3 +715,8 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
  #navFold[aria-expanded=false]::after{transform:rotate(45deg)}
  body.navFolded:has(main:not([hidden])) #workspaceNav{display:none}
 }
+#compare .placeButtons .aiDetected{color:#a0f6e6;border-color:#57cdbb99}
+#compare .placeButtons .aiDetected[aria-pressed=true]{color:#082e35;background:#a4f2df}
+#panels .aiOnly :is(.placeButtons button:not(.aiDetected),.guideToggle,.pointGuide,.placeFields,.undoPoint,.redoPoint){display:none}
+#panels .aiOnly .placeHint{overflow-wrap:anywhere}
+#panels .aiOnly .readings details{display:none}

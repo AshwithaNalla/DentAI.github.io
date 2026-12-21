@@ -454,7 +454,7 @@ window.addEventListener('beforeprint',()=>{
     const view=el.querySelector('.view');
     const width=330,height=Math.min(480,Math.ceil(width*p.h/p.w)||480);
     el.querySelector(".view").style.aspectRatio=width+"/"+height;
-    if(p.w)renderReading({...p,proposal:null,el,view:{clientWidth:width,clientHeight:height},zoom:1,x:.5,y:.5});
+    if(p.w)renderReading({...p,aiView:false,proposal:null,el,view:{clientWidth:width,clientHeight:height},zoom:1,x:.5,y:.5});
     pair.append(el);
   }
   comparison.insertBefore(pair,$('difference'));

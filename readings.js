@@ -69,6 +69,7 @@ function syncCalibration(p,loading=false){
   if(loading)field(p,'advancedCalibration').open=method!=='length';
 }
 function loadReading(p,r){
+  p.aiView=false;
   if(!marks.has(r.hash))marks.set(r.hash,defaults(r));
   p.reading=marks.get(r.hash);
   p.guided=false;
@@ -178,6 +179,18 @@ function movePoints(p,action){
   linesVisible=true;updateLines();refreshMarks(p);
 }
 function initReading(p){
+  field(p,'aiDetected').onclick=()=>{
+    if(!p.w)return;
+    p.aiView=!p.aiView;
+    p.view.style.cursor=p.aiView?'grab':field(p,'target').value?'crosshair':'';
+    if(p.aiView){
+      p.reviewView={zoom:p.zoom,x:p.x,y:p.y};
+      resetView(p);
+    }else{
+      Object.assign(p,p.reviewView);
+      paint(p);
+    }
+  };
   field(p,'undoPoint').onclick=()=>movePoints(p,'undo');
   field(p,'redoPoint').onclick=()=>movePoints(p,'redo');
   field(p,'reuseCode').onclick=()=>{
@@ -278,7 +291,7 @@ function initReading(p){
   field(p,'annotated').onclick=()=>downloadAnnotated(p);
   field(p,'verify').onclick=async()=>{
     const m=p.reading,v=measure(m);
-    if(m.verified||!v||!m.examiner.trim()||!linesVisible||field(p,'target').value)return;
+    if(p.aiView||m.verified||!v||!m.examiner.trim()||!linesVisible||field(p,'target').value)return;
     if(!confirm('Confirm all five landmarks, mesial side and calibration for '+p.select.selectedOptions[0].textContent+'?\nExaminer '+m.examiner+' · Mesial '+roundMM(v.mesial)+' mm · Distal '+roundMM(v.distal)+' mm'+(state.sample?'\nPractice only. No patient data will be saved.':'')))return;
     pointChanges.delete(m);
     if(!state.sample)lastExaminer=m.examiner.trim();
@@ -346,7 +359,7 @@ function placementStatus(p,v){
 }
 function placeLandmark(p,e){
   const pick=field(p,'target');
-  if(!pick.value||!linesVisible||p.reading.verified||!p.w||e.button!==0)return false;
+  if(p.aiView||!pick.value||!linesVisible||p.reading.verified||!p.w||e.button!==0)return false;
   const r=p.img.getBoundingClientRect();
   const x=(e.clientX-r.left)*p.w/r.width,y=(e.clientY-r.top)*p.h/r.height;
   if(x<0||x>=p.w||y<0||y>=p.h)return true;
@@ -394,6 +407,7 @@ function measure(m){
   return {mesial,distal,mean:(mesial+distal)/2,scale};
 }
 function updatePoint(p,index,e){
+  if(p.aiView||p.reading.verified)return;
   const r=p.img.getBoundingClientRect();
   const x=(e.clientX-r.left)*p.w/r.width,y=(e.clientY-r.top)*p.h/r.height;
   if(x<0||x>=p.w||y<0||y>=p.h)return;
@@ -404,7 +418,7 @@ function updatePoint(p,index,e){
   refreshMarks(p);
 }
 function nearbyPoint(p,e){
-  if(!linesVisible||p.reading.verified||!p.el.querySelector('details').open||!p.w)return -1;
+  if(p.aiView||!linesVisible||p.reading.verified||!p.el.querySelector('details').open||!p.w)return -1;
   const bounds=p.img.getBoundingClientRect();
   return p.reading.points.findIndex(pt=>pt&&Math.hypot(
     bounds.left+pt[0]*bounds.width/p.w-e.clientX,bounds.top+pt[1]*bounds.height/p.h-e.clientY)<12);
@@ -420,12 +434,19 @@ function renderReading(p){
   const eligible=!m.verified&&!m.points.slice(0,5).some(Boolean)&&candidateBoxes(r).length>0;
   if(!eligible&&p.proposal)setScanPreview(r,null);
   const preview=p.proposal;
-  field(p,'candidateReview').hidden=!eligible;
+  const ai=!!p.aiView;
+  const toggle=field(p,'aiDetected');
+  toggle.setAttribute('aria-pressed',String(ai));
+  toggle.textContent=ai?'← Back to review':'AI detected';
+  toggle.title=ai?'Return to your landmarks':'View AI detections without changing your landmarks';
+  p.el.classList.toggle('aiOnly',ai);
+  field(p,'readings').inert=ai;
+  field(p,'candidateReview').hidden=ai||!eligible;
   field(p,'previewMarks').textContent=preview?'Dismiss preview':'Preview landmarks';
   field(p,'useDraft').hidden=!preview;
   if(preview)field(p,'previewNotice').textContent=previewLabel(preview)+' · Manual review required';
-  svg.style.visibility=linesVisible?'visible':'hidden';
-  drawLandmarks(svg,preview?{...m,points:preview.points,edited:false}:m,
+  svg.style.visibility=ai||linesVisible?'visible':'hidden';
+  if(!ai)drawLandmarks(svg,preview?{...m,points:preview.points,edited:false}:m,
     preview?{hint:preview,reviewBox:reviewBox(r,preview,boxes)}:r,map,p.el.querySelector('details').open);
   const v=measure(m);
   renderAccuracy(p,v);
@@ -434,6 +455,7 @@ function renderReading(p){
   showImageSides(field(p,'view'),m);
   const target=field(p,'target').value;
   showImageInstructions(field(p,'view'),m,target&&linesVisible&&!m.verified?pointPrompt(+target,m.orientation==='left'):'');
+  if(ai)renderDetectionView(p,svg,map);
   renderLevels(result,v,r,m);
   const baseline=baselineChange(state,r,m,v,marks);
   field(p,'metrics').textContent=v?'Tooth '+m.tooth+' · '+(m.legacyVerified?'legacy length':m.calibration)+' calibration · '+v.scale.toFixed(4)+' mm/px'+
@@ -544,6 +566,38 @@ function showImageSides(frame,m){
   strip.firstChild.className=left?'mesialSide':'distalSide';
   strip.lastChild.className=left?'distalSide':'mesialSide';
   strip.setAttribute('aria-label','Screen position. Mesial on the '+(left?'left':'right'));
+}
+
+// Render model output independently of the editable reading and its verification.
+function renderDetectionView(p,svg,map){
+  const r=p.current,m=p.reading,detected=candidateBoxes(r);
+  const hint=r.hint?.points?.length?r.hint:p.proposal||m.aiPreview;
+  const threshold=acceptanceThreshold(r.threshold);
+  const message=r.inferenceError?'AI inference failed':!detected.length&&!hint?'No AI detection available':
+    detected.some(b=>b.score<threshold)?'AI detections · Amber requires manual review':'AI detections · Read only';
+  field(p,'stepStatus').textContent='AI view · Read only';
+  field(p,'placeHint').textContent=detected.length?scoreText(r):
+    hint?'Stored landmarks · Detection confidence unavailable':message+'. Return to review for manual placement.';
+  field(p,'view').querySelector('.xrayInfo').lastChild.textContent=message;
+  const add=(tag,attrs,text)=>{
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+    if(text)node.textContent=text;
+    svg.append(node);
+  };
+  for(const [i,box] of detected.entries()){
+    if(!box.xyxy?.every(Number.isFinite)||box.xyxy.length!==4)continue;
+    const [x,y]=map(box.xyxy),[x2,y2]=map(box.xyxy.slice(2));
+    const accepted=box.score>=threshold,color=accepted?'#60f7da':'#ffc567';
+    add('rect',{x,y,width:x2-x,height:y2-y,fill:'none',stroke:color,'stroke-width':2,
+      'stroke-dasharray':accepted?'none':'6 4'});
+    const label=(detected.length>1?(i+1)+' · ':'')+(Number.isFinite(box.score)?(box.score*100).toFixed(2)+'%':'No score');
+    const tx=Math.min(x2+6,p.view.clientWidth-label.length*8-12);
+    const ty=Math.max(16,Math.min(y2-14,p.view.clientHeight-47));
+    add('text',{x:Math.max(4,tx),y:ty,fill:color,stroke:'#081526','paint-order':'stroke','stroke-width':4,
+      'font-size':13,'font-weight':700},label);
+  }
+  if(hint?.points)drawLandmarks(svg,{points:hint.points,orientation:m.orientation,edited:false},{hint},map,false);
 }
 
 // The stored overlay already includes boxes meeting the configured threshold.
