@@ -646,3 +646,9 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 .pointGuide[data-step="2"] li:nth-child(3),
 .pointGuide[data-step="3"] li:nth-child(4),
 .pointGuide[data-step="4"] li:nth-child(5){background:#214f55;color:white;font-weight:600}
+.xraySides{display:flex;position:absolute;inset:auto 8px 8px;justify-content:space-between;z-index:3;pointer-events:none}
+.xraySides>span{background:#081925e6;color:white;font:600 12px/1.35 system-ui;padding:4px 8px;border:1px solid #ffffff70;border-radius:6px}
+.visitImage .xraySides>span{font-size:10px;padding:2px 5px}
+#panels .result .manualLevel,#zoom .result .manualLevel{background:#4aded51a;border-color:#5be8db54;color:#a0efe2}
+.visitCard .result .manualLevel,.visitRecord .result .manualLevel{border-top:1px solid #badbd7;color:#006e64;padding-top:6px;margin-top:4px}
+.result>div{overflow-wrap:anywhere}

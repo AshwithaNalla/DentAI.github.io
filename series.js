@@ -19,7 +19,7 @@ function scanMeasurements(value){
 }
 function renderScanDetails(container,r){
   const stored=marks.get(r.hash),m=stored||defaults(r);
-  const ai=originalMeasurement(r),current=measure(m);
+  const current=measure(m),rows=levelRows(r,m,current);
   const baseline=baselineChange(state,r,m,current,marks);
   const calibration=m.legacyVerified?'Legacy length':({length:'Implant length',diameter:'Implant diameter',grid:'Radiographic grid'}[m.calibration]||'Implant length');
   const length=m.length||r.length,diameter=m.diameter||r.diameter;
@@ -34,7 +34,8 @@ function renderScanDetails(container,r){
     ['Training',model.training],
     ['Detection threshold',r.threshold==null?'0.50 (legacy)':Number(r.threshold).toFixed(2)],
     ['Candidates',r.inferenceError?'Inference failed · manual placement available':scoreText(r)],
-    ['Original AI reading',scanMeasurements(ai)],
+    [rows.preview?'AI preview':'Original AI reading',scanMeasurements(rows.ai)],
+    ['Manual placement',scanMeasurements(rows.manual)],
     ['Current reading',scanMeasurements(current)],
     ['Baseline change',r.stage===1?'Postoperative baseline':scanMeasurements(baseline)],
     ['Review',m.verified?'Verified':current?'Provisional · verification required':'Incomplete · manual landmarks required'],
@@ -44,7 +45,7 @@ function renderScanDetails(container,r){
   ];
   const levels=document.createElement('div');
   levels.className='result';
-  renderLevels(levels,current,r);
+  renderLevels(levels,current,r,m);
   container.replaceChildren(levels);
   for(const [label,value] of fields){
     const row=document.createElement('span'),key=document.createElement('span'),text=document.createElement('span');
@@ -116,7 +117,7 @@ function refreshScanDetails(){
 function updateVisitCard(tile,r){
   const m=marks.get(r.hash)||defaults(r),v=measure(m);
   imageLandmarks(tile.querySelector('img'),r,m);
-  renderLevels(tile.querySelector('.result'),v,r);
+  renderLevels(tile.querySelector('.result'),v,r,m);
   const tag=tile.querySelector('.reviewTag');
   const preview=visiblePreview(r,m);
   const scores=candidateBoxes(r).map(b=>b.score).filter(Number.isFinite);

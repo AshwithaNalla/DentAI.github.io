@@ -154,6 +154,7 @@ function initReading(p){
   field(p,'useDraft').onclick=()=>{
     if(!p.proposal||p.reading.verified||p.reading.points.slice(0,5).some(Boolean))return;
     const m=p.reading;
+    keepPreview(p);
     p.proposal.points.forEach((pt,i)=>m.points[i]=pt);
     m.edited=true;m.verified=false;m.legacyVerified=false;
     m.notes=[m.notes,'Manual candidate selection · score '+p.proposal.score+' · review draft'].filter(Boolean).join(' — ');
@@ -173,6 +174,7 @@ function initReading(p){
     refreshMarks(p);
   };
   field(p,'target').onchange=()=>{
+    if(field(p,"target").value)keepPreview(p);
     p.guided=false;
     p.el.querySelector('details').open=true;
     linesVisible=true;clearPreview();
@@ -185,6 +187,7 @@ function initReading(p){
   field(p,'restore').onclick=()=>{
     if(p.reading.points.some(Boolean)&&!confirm('Replace the current points with the original accepted landmarks?'))return;
     const {history,examiner,notes}=p.reading;
+    delete p.reading.manualPoint;delete p.reading.aiPreview;
     Object.assign(p.reading,defaults(p.current),{history,examiner,notes,legacyVerified:false});
     loadReading(p,p.current);refreshMarks(p);
   };
@@ -195,6 +198,7 @@ function initReading(p){
       delete m.verifiedAt;
       refreshMarks(p);
     }
+    if(guided)keepPreview(p);
     if(!guided&&p.proposal)field(p,'useDraft').click();
     p.el.querySelector('details').open=true;
     p.guided=guided;
@@ -268,6 +272,7 @@ function placeLandmark(p,e){
   const r=p.img.getBoundingClientRect();
   const x=(e.clientX-r.left)*p.w/r.width,y=(e.clientY-r.top)*p.h/r.height;
   if(x<0||x>=p.w||y<0||y>=p.h)return true;
+  if(+pick.value<5)p.reading.manualPoint=true;
   p.reading.points[+pick.value]=[x,y];
   p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;dirty();
   const next=p.guided?(p.replaceAll&&+pick.value<4?+pick.value+1:nextPoint(p.reading)):-1;
@@ -313,6 +318,7 @@ function updatePoint(p,index,e){
   const r=p.img.getBoundingClientRect();
   const x=(e.clientX-r.left)*p.w/r.width,y=(e.clientY-r.top)*p.h/r.height;
   if(x<0||x>=p.w||y<0||y>=p.h)return;
+  if(index<5)p.reading.manualPoint=true;
   p.reading.points[index]=[x,y];
   p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;
   refreshMarks(p);
@@ -345,7 +351,8 @@ function renderReading(p){
   renderAccuracy(p,v);
   placementStatus(p,v);
   const result=field(p,'result');
-  renderLevels(result,v,r);
+  showImageSides(p.view,m);
+  renderLevels(result,v,r,m);
   const baseline=baselineChange(state,r,m,v,marks);
   field(p,'metrics').textContent=v?'Tooth '+m.tooth+' · '+(m.legacyVerified?'legacy length':m.calibration)+' calibration · '+v.scale.toFixed(4)+' mm/px'+
     (baseline?' · Verified baseline change M '+baseline.mesial.toFixed(2)+' / D '+baseline.distal.toFixed(2)+' / mean '+baseline.mean.toFixed(2)+' mm':''):'';
@@ -365,16 +372,55 @@ function updateLines(){
 }
 document.getElementById('lines').onclick=()=>{linesVisible=!linesVisible;updateLines();};
 
-function renderLevels(container,current,r){
-  const prior=current?null:originalMeasurement(r);
-  const values=current||prior;
+// Keep a separate copy of the selected candidate. It never becomes an accepted detection.
+function keepPreview(p){
+  if(!p.proposal)return;
+  const m=p.reading;
+  const value=measure({...m,points:[...p.proposal.points,...m.points.slice(5)]});
+  m.aiPreview={...structuredClone(p.proposal),value};
+}
+function levelRows(r,m,current){
+  const original=originalMeasurement(r);
+  const proposal=previewByScan.get(r)||m.aiPreview;
+  const preview=proposal?.value||(proposal&&measure({...m,verified:false,legacyVerified:false,
+    points:[...proposal.points.slice(0,5),...m.points.slice(5)]}));
+  const source=original?r.hint:proposal;
+  const ai=original||preview;
+  const recalibrated=ai&&current&&['mesial','distal','scale'].some(k=>current[k]!==ai[k]);
+  const changed=m.edited&&(m.manualPoint||recalibrated||!source||JSON.stringify(source.points.slice(0,5))!==JSON.stringify(m.points.slice(0,5)));
+  return {ai:original||preview,preview:!original&&!!preview,manual:changed?current:null};
+}
+function renderLevels(container,current,r,m){
+  const rows=levelRows(r,m,current);
   container.replaceChildren();
-  for(const [title,n] of [['Mesial',values?.mesial],['Distal',values?.distal],['Mean',values?.mean]]){
-    const cell=document.createElement('div'),num=document.createElement('strong');
-    num.textContent=Number.isFinite(n)?roundMM(n)+' mm':'—';
-    cell.append(prior?'AI '+title.toLowerCase():title,num);
-    container.append(cell);
+  for(const [label,values] of [['AI',rows.ai],['Manual',rows.manual]]){
+    for(const key of ['mesial','distal','mean']){
+      const cell=document.createElement('div'),num=document.createElement('strong');
+      const n=values?.[key];
+      num.textContent=Number.isFinite(n)?roundMM(n)+' mm':'—';
+      cell.className=label==='AI'?'aiLevel':'manualLevel';
+      cell.append(label+' '+key,num);
+      container.append(cell);
+    }
   }
+  if(rows.preview){
+    const note=document.createElement('small');
+    note.textContent='AI preview · Manual review required';
+    container.append(note);
+  }
+}
+function showImageSides(frame,m){
+  let strip=frame.querySelector('.xraySides');
+  if(!strip){
+    strip=document.createElement('span');
+    strip.className='xraySides';
+    strip.append(document.createElement('span'),document.createElement('span'));
+    frame.append(strip);
+  }
+  const left=m.orientation==='left';
+  strip.firstChild.textContent='Left · '+(left?'M':'D');
+  strip.lastChild.textContent=(left?'D':'M')+' · Right';
+  strip.setAttribute('aria-label','Screen position. Mesial on the '+(left?'left':'right'));
 }
 
 // The stored overlay already includes boxes meeting the configured threshold.
@@ -426,6 +472,7 @@ function drawLandmarks(svg,m,r,map,edit){
 }
 function imageLandmarks(img,r,m){
   const frame=img.parentElement;
+  showImageSides(frame,m);
   frame.querySelector('svg')?.remove();
   img.onload=null;
   const proposal=visiblePreview(r,m);
