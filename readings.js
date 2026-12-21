@@ -447,7 +447,8 @@ function renderReading(p){
   const target=field(p,'target').value;
   const prompt=target&&linesVisible&&!m.verified?pointPrompt(+target,m.orientation==='left'):'';
   showImageInstructions(field(p,'view'),m,[prompt,aiNotice].filter(Boolean).join(' · '));
-  renderLevels(result,v,r,m);
+  const rows=renderLevels(result,v,r,m);
+  drawSideGraph(p,rows);
   const baseline=baselineChange(state,r,m,v,marks);
   field(p,'metrics').textContent=v?'Tooth '+m.tooth+' · '+(m.legacyVerified?'legacy length':m.calibration)+' calibration · '+v.scale.toFixed(4)+' mm/px'+
     (baseline?' · Verified baseline change M '+baseline.mesial.toFixed(2)+' / D '+baseline.distal.toFixed(2)+' / mean '+baseline.mean.toFixed(2)+' mm':''):'';
@@ -515,6 +516,28 @@ function renderLevels(container,current,r,m){
     const note=document.createElement('small');
     note.textContent='AI preview · Manual review required';
     container.append(note);
+  }
+  return rows;
+}
+function drawSideGraph(p,rows){
+  const graph=field(p,'mdGraph'),bars=field(p,'mdBars');
+  const series=[['AI',rows.ai],['Manual',rows.manual]].filter(([,v])=>v&&Number.isFinite(v.mesial)&&Number.isFinite(v.distal));
+  graph.hidden=!series.length;
+  bars.replaceChildren();
+  if(!series.length)return;
+  const limit=Math.max(.01,...series.flatMap(([,v])=>[Math.abs(v.mesial),Math.abs(v.distal)]));
+  for(const [source,v] of series)for(const key of ['mesial','distal']){
+    const n=v[key],row=document.createElement('div'),track=document.createElement('span'),bar=document.createElement('i');
+    row.className='mdRow '+key;
+    const percent=50*n/limit;
+    bar.style.left=Math.min(50,50+percent)+'%';
+    bar.style.width=Math.abs(percent)+'%';
+    track.append(bar);
+    const value=document.createElement('span');
+    value.textContent=roundMM(n);
+    row.append(source+' '+key[0].toUpperCase(),track,value);
+    row.setAttribute('aria-label',source+' '+key+' '+roundMM(n)+' mm');
+    bars.append(row);
   }
 }
 function calibrationCaption(m){
@@ -587,10 +610,14 @@ function renderDetectionView(p,svg,map){
   }
   const comparing=linesVisible&&(p.proposal||m.points.slice(0,5).some(Boolean));
   if(hint?.points&&comparing){
-    for(const pt of hint.points.slice(0,5)){
+    for(const [index,pt] of hint.points.slice(0,5).entries()){
       if(!pt)continue;
       const [cx,cy]=map(pt);
       add('circle',{cx,cy,r:7,fill:'none',stroke:'#d5aeff','stroke-width':2});
+      if(index>=3&&!m.points[index]&&!p.proposal){
+        add('text',{x:cx+(index===3?-21:11),y:cy-10,fill:'#e2caff',stroke:'#081526','paint-order':'stroke','stroke-width':3,'font-size':13,'font-weight':700},
+          (index===3)===(m.orientation==='left')?'M':'D');
+      }
     }
   }else if(hint?.points){
     drawLandmarks(svg,{points:hint.points,orientation:m.orientation,edited:false},{hint},map,false);
@@ -635,7 +662,20 @@ function drawLandmarks(svg,m,r,map,edit){
     }
   }
   if(edit&&point[7]&&point[8]){const [x,y]=point[7], [x2,y2]=point[8];add('rect',{x:Math.min(x,x2),y:Math.min(y,y2),width:Math.abs(x2-x),height:Math.abs(y2-y),stroke:'#ffbe55','stroke-dasharray':'4 3',fill:'none'});}
-  if(!m.edited)r.hint?.traces?.forEach((pts,i)=>point[3+i]&&line([point[3+i],...pts.map(map)],{'stroke-width':1.1}));
+  // Keep detector traces anchored to the original contacts, even after manual edits.
+  const source=m.points.slice(0,5).some(Boolean)&&(r.hint?.traces?.length?r.hint:m.aiPreview);
+  source?.traces?.slice(0,2).forEach((trace,i)=>{
+    const contact=source.points?.[3+i];
+    if(!contact||!trace?.length)return;
+    const side=(i===0)===(m.orientation==='left')?'M':'D';
+    const path=[map(contact),...trace.map(map)];
+    line(path,{'stroke-width':1.65,stroke:m.edited?'#dfbcff':'white','data-crest':side});
+    if(m.edited){
+      const [x,y]=path.at(-1);
+      add('text',{x,y:y-7,fill:'#e7ceff',stroke:'#08101e','stroke-width':3,'paint-order':'stroke',
+        'text-anchor':'middle','font-size':12,'font-weight':700},'AI '+side);
+    }
+  });
   point.forEach((pt,i)=>{
     if(!pt)return;
     const [cx,cy]=pt;

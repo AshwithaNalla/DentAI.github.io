@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI V2 · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=48">
 <header>
 <div class="brand"><b><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5C8 2 3 3 3 8c0 3 2 5 2 8 1 7 4 7 5 1 1-4 3-4 4 0 1 6 4 6 5-1 0-3 2-5 2-8 0-5-5-6-9-3l3 1"/></svg></b><strong>DentAI</strong><small style="color:#096e69;letter-spacing:0">V2</small>
 <button id="navFold" aria-label="Collapse navigation" aria-expanded="true" aria-controls="workspaceNav" title="Collapse navigation"></button></div>
@@ -176,6 +176,7 @@
 </div>
 <div class="readings">
 <div class="result"></div>
+<div class="mdGraph" hidden><div class="mdAxis"><strong>M / D (mm)</strong><span>−</span><span>0</span><span>+</span></div><div class="mdBars"></div></div>
 <div class="metrics"></div>
 <div class="review"></div>
 <details><summary>Adjust landmarks &amp; calibration</summary>
@@ -433,7 +434,7 @@ Avoid diagonal clicks. The grid and implant may have different magnification if 
 <script src="analysis.js?v=18"></script>
 <script src="research.js?v=3"></script>
 <script src="storage.js?v=21"></script>
-<script src="readings.js?v=33"></script>
+<script src="readings.js?v=34"></script>
 <script src="register.js?v=23"></script>
 <script src="series.js?v=33"></script>
 <script src="arch.js?v=1"></script>

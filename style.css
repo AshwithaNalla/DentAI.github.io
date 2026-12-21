@@ -717,3 +717,12 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 }
 #compare .placeButtons .aiDetected{color:#a0f6e6;border-color:#57cdbb99}
 #compare .placeButtons .aiDetected[aria-pressed=true]{color:#082e35;background:#a4f2df}
+.mdGraph{padding:8px 10px;margin:8px 0;border-radius:10px;background:#081b2b;color:#e1edf6;font-size:12px;font-variant-numeric:tabular-nums}
+.mdAxis,.mdRow{display:grid;grid-template-columns:74px minmax(0,1fr) 48px;align-items:center;gap:6px}
+.mdAxis{grid-template-columns:74px 1fr auto 1fr 48px;color:#b4c9d8}
+.mdAxis span:last-child,.mdRow span:last-child{text-align:right}
+.mdRow>span:first-child{position:relative;height:8px;border-radius:3px;background:#ffffff13}
+.mdRow>span:first-child:after{content:"";position:absolute;left:50%;top:-3px;height:14px;border-left:1px solid #e0eefb}
+.mdRow i{position:absolute;height:100%;background:currentColor;border-radius:3px}
+.mdRow.mesial{color:#7bf0db}
+.mdRow.distal{color:#ffce82}
