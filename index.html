@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI V2 · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
 <header>
 <div class="brand"><b><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5C8 2 3 3 3 8c0 3 2 5 2 8 1 7 4 7 5 1 1-4 3-4 4 0 1 6 4 6 5-1 0-3 2-5 2-8 0-5-5-6-9-3l3 1"/></svg></b>DentAI <small style="color:#096e69;letter-spacing:0">V2</small></div>
 <nav aria-label="Research workspace">
@@ -155,12 +155,11 @@
 <ol><li>Left edge of the implant platform</li><li>Right edge of that same platform</li><li>Center of the implant tip (apex)</li><li>First visible bone contact on the left</li><li>First visible bone contact on the right</li></ol>
 </div>
 <p><strong>Example only.</strong> The implant may point up or down. For points 4 and 5, follow each implant surface from the crown toward the apex. Select where bone first touches the implant. The red markers show M and D according to the selected mesial side.</p>
-<p>Choose <strong>Manual placement</strong> and click once per prompt. To correct one point, select it under <strong>Point to place</strong> and click again. Choose <strong>Pan image</strong> to stop placing and drag existing markers.</p>
+<p>Choose <strong>Manual placement</strong> and click once per prompt. To stop placing points, choose <strong>Stop placement</strong>. Drag a marker to correct it or drag the background to pan.</p>
 <p>Calibrate using the known length or diameter in mm, or mark two adjacent grid intersections one known spacing apart. Enter your examiner code, check the five points and choose <strong>Confirm manual placement</strong>. Leave unclear landmarks unconfirmed.</p>
 </div>
-<div class="placeFields"><label>Point to place<select class="target" aria-label="Landmark to place"><option value="">Pan image</option><option value="0">1 · Left platform edge</option><option value="1">2 · Right platform edge</option><option value="2">3 · Implant apex</option><option value="3">4 · Left bone contact</option><option value="4">5 · Right bone contact</option><option value="5">Grid point A</option><option value="6">Grid point B</option><option value="7">Reference box upper left</option><option value="8">Reference box lower right</option></select>
-</label><label>Examiner code<input class="examiner" maxlength="80" placeholder="Required for confirmation"></label></div>
-<div class="pointHelp"></div>
+<div class="placeFields"><input type="hidden" class="target"><label>Examiner code<input class="examiner" maxlength="80" placeholder="Required for confirmation"></label></div>
+
 </div>
 <div class="controls">
 <button class="less" title="Zoom out">−</button><button class="scale" title="Fit image"></button><button class="more" title="Zoom in">+</button>
@@ -180,11 +179,13 @@
 </div>
 <div class="params"><label>Calibration method<select class="calibration"><option value="length">Implant length</option><option value="diameter">Implant diameter</option><option value="grid">Known grid spacing</option></select></label><label>Diameter (mm)<input class="diameter" type="number" min="0.01" max="100" step="any"></label><label>Grid spacing (mm)<input class="gridSpacing" type="number" min="0.01" max="100" step="any"></label></div>
 <div class="params"><label>Correction notes<input class="notes" maxlength="400" placeholder="Reason / observations"></label></div>
+<button class="markGrid" hidden>Mark grid spacing</button>
 <button class="restore">Restore AI landmarks</button>
-<p>Choose a landmark and click its position on the X-ray, or drag an existing marker. For grid calibration, mark two points one known spacing apart. For detector training, manually mark the implant bounding box corners and record implant presence. Verify all five anatomical landmarks and calibration.</p>
+<p>Use Manual placement to follow the prompts, or drag an existing marker. For grid calibration, mark two points one known spacing apart. For detector training, manually mark the implant bounding box corners and record implant presence. Verify all five anatomical landmarks and calibration.</p>
 <button class="annotated">Download annotated PNG</button><p class="precision">Two decimal places are display precision only. Measurement accuracy has not been established.</p>
 </details>
 <details class="researchOptions"><summary>Optional research checks</summary>
+<button class="markBox">Mark reference box</button>
 <details class="stability">
 <summary>Reading stability · <strong class="percent"></strong></summary>
 <p class="explain"></p>
@@ -337,7 +338,7 @@
 <script src="analysis.js?v=18"></script>
 <script src="research.js?v=3"></script>
 <script src="storage.js?v=20"></script>
-<script src="readings.js?v=28"></script>
+<script src="readings.js?v=29"></script>
 <script src="register.js?v=20"></script>
 <script src="series.js?v=30"></script>
 <script src="arch.js?v=1"></script>

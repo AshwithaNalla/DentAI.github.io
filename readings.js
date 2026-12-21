@@ -165,6 +165,9 @@ function initReading(p){
   for(const key of readingFields)field(p,key).oninput=e=>{
     const m=p.reading;
     m[key]=e.target.value;
+    if(key==='calibration'&&['5','6'].includes(field(p,'target').value)&&m.calibration!=='grid'){
+      p.guided=false;field(p,'target').value='';p.view.style.cursor='';
+    }
     if(key==='tooth'){
       clearPreview();
       m.orientation=['2','3'].includes(m.tooth[0])?'left':'right';
@@ -173,13 +176,18 @@ function initReading(p){
     m.verified=false;delete m.verifiedAt;if(!['examiner','notes'].includes(key))m.edited=true;m.legacyVerified=false;
     refreshMarks(p);
   };
-  field(p,'target').onchange=()=>{
-    if(field(p,"target").value)keepPreview(p);
+  function startPair(first){
+    if(p.reading.verified)return;
+    keepPreview(p);
     p.guided=false;
     p.el.querySelector('details').open=true;
+    field(p,'target').value=String(first);
     linesVisible=true;clearPreview();
-    p.view.style.cursor=field(p,'target').value?'crosshair':'';
-  };
+    p.view.style.cursor='crosshair';
+    p.view.scrollIntoView({block:'nearest'});
+  }
+  field(p,'markGrid').onclick=()=>startPair(5);
+  field(p,'markBox').onclick=()=>startPair(7);
   p.el.querySelector('details').ontoggle=e=>{
     if(!e.target.open){p.guided=false;field(p,'target').value='';p.view.style.cursor='';}
     if(p.w)renderReading(p);
@@ -250,21 +258,21 @@ function placementStatus(p,v){
   const m=p.reading,left=m.orientation==='left',pick=field(p,'target'),preview=p.proposal;
   field(p,'leftSide').textContent='← Left · '+(left?'Mesial (M)':'Distal (D)');
   field(p,'rightSide').textContent=(left?'Distal (D)':'Mesial (M)')+' · Right →';
-  field(p,'editPlacement').textContent=m.verified?'Edit confirmed points':preview?'Edit preview':'Edit points';
+  field(p,'editPlacement').textContent=m.verified?'Edit confirmed points':pick.value?'Stop placement':preview?'Edit preview':'Edit points';
   field(p,'manual').hidden=m.verified;
   field(p,'verify').disabled=m.verified||!v||!m.examiner.trim()||!linesVisible||!!pick.value;
   field(p,'verify').textContent=m.verified?'✓ Confirmed':m.history.length?'Confirm update':'Confirm manual placement';
   for(const key of [...readingFields,'restore','target'])field(p,key).disabled=m.verified;
   const missing=nextPoint(m),count=m.points.slice(0,5).filter(Boolean).length;
   field(p,'pointGuide').dataset.step=pick.value;
-  field(p,'pointHelp').textContent=m.verified?'Choose Edit confirmed points to make changes.':
-    pick.value?(p.guided?'Click once on the X-ray. The next required point is selected automatically.':'Click once on the X-ray to place or replace this point. The tool then returns to Pan image.'):
-    'Select a point above, then click its location on the X-ray. In Pan image mode, drag a marker to adjust it or drag the background to pan.';
+  field(p,'markGrid').hidden=m.verified||m.calibration!=='grid';
+  field(p,'markBox').disabled=m.verified;
+  const names=['left platform edge','right platform edge','implant apex','left bone contact','right bone contact','grid point A','grid point B'];
   field(p,'placeHint').textContent=m.verified?'Confirmed by '+(m.examiner||'examiner')+(state.sample?' · Practice only':''):
     !linesVisible?'Turn on Platform to check the points.':
     pick.value?pointPrompt(+pick.value,left):
     preview?'Choose Edit preview to adjust these markers or Manual placement to start from scratch.':
-    missing>=0?count+'/5 anatomical points · Next: '+pick.options[missing+1].textContent:
+    missing>=0?count+'/5 anatomical points · Next: '+names[missing]:
     !v?'Check the FDI tooth, calibration and landmark positions below.':
     !m.examiner.trim()?'Check all five points and enter your examiner code to confirm.':
     'Verify the positions and calibration, then confirm.';
@@ -278,7 +286,7 @@ function placeLandmark(p,e){
   if(+pick.value<5)p.reading.manualPoint=true;
   p.reading.points[+pick.value]=[x,y];
   p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;dirty();
-  const next=p.guided?(p.replaceAll&&+pick.value<4?+pick.value+1:nextPoint(p.reading)):-1;
+  const next=p.guided?(p.replaceAll&&+pick.value<4?+pick.value+1:nextPoint(p.reading)):['5','7'].includes(pick.value)?+pick.value+1:-1;
   pick.value=next<0?'':String(next);
   if(next<0)p.guided=false;
   p.view.style.cursor=next<0?'':'crosshair';

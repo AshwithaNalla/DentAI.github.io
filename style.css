@@ -662,5 +662,4 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 .visitImage .xrayInfo{right:42px;font-size:10px}
 .visitImage .xrayInfo>span{padding:2px 5px}
 .visitImage:has(.panelLocation:not([hidden])) .xrayInfo{top:39px}
-.pointHelp{margin-top:7px;color:#c8dce9;font-size:12px;line-height:1.5}
 @media print{.xrayInfo>span:last-child{display:none}}
