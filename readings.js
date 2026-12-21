@@ -535,7 +535,7 @@ function drawSideGraph(p,rows){
     track.append(bar);
     const value=document.createElement('span');
     value.textContent=roundMM(n);
-    row.append(source+' '+key[0].toUpperCase(),track,value);
+    row.append((source==='AI'?'':source+' ')+key[0].toUpperCase(),track,value);
     row.setAttribute('aria-label',source+' '+key+' '+roundMM(n)+' mm');
     bars.append(row);
   }
@@ -673,7 +673,7 @@ function drawLandmarks(svg,m,r,map,edit){
     if(m.edited){
       const [x,y]=path.at(-1);
       add('text',{x,y:y-7,fill:'#e7ceff',stroke:'#08101e','stroke-width':3,'paint-order':'stroke',
-        'text-anchor':'middle','font-size':12,'font-weight':700},'AI '+side);
+        'text-anchor':'middle','font-size':12,'font-weight':700},side);
     }
   });
   point.forEach((pt,i)=>{
