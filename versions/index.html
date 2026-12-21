@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compare V1 and V2 · DentAI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#122d3d;background:radial-gradient(ellipse at top left,#c1efe8,transparent 60%),linear-gradient(150deg,#e0ebfb,#f4f9fb);font:16px/1.55 system-ui,sans-serif;min-height:100vh}
+main{width:min(1000px,92%);margin:auto;padding:32px 0 60px}
+nav,footer,.heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+nav strong{font-size:24px;letter-spacing:-1px}
+a{color:#075f58;text-underline-offset:4px;font-weight:600;font-size:14px}
+h1{font-size:clamp(32px,5vw,48px);letter-spacing:-1.7px;line-height:1.1;margin:36px 0 12px}
+p{margin:0 0 20px;color:#415b6a}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0}
+article{border-radius:20px;padding:24px;background:#102337;color:white;box-shadow:0 10px 32px #1a405e14;display:flex;flex-direction:column}
+article p{color:#c6d6e3;margin:12px 0 22px}
+article+article{background:#ffffffde;color:#142e42;border:1px solid white}
+article+article p{color:#435e70}
+h2{font-size:24px;margin:0}
+span{font-size:12px;font-weight:700;padding:4px 10px;border-radius:16px;background:#28425d;color:#d7e8ff}
+article+article span{background:#dcf5ec;color:#00645a}
+article a{display:block;text-align:center;background:#b6f3e8;color:#0b4140;text-decoration:none;padding:12px;border-radius:10px;margin-top:auto}
+article+article a{background:#086f66;color:white}
+article a:hover{filter:brightness(.92)}
+section{background:#ffffffdf;border:1px solid white;border-radius:18px;padding:8px 20px}
+.row{display:grid;grid-template-columns:1fr 1.45fr 1.45fr;gap:18px;padding:15px 0;font-size:14px}
+.row+.row{border-top:1px solid #dce6eb}
+.row:first-child{color:#08665e;font-weight:700}
+footer{margin-top:18px;font-size:13px;color:#415b6a}
+@media(max-width:650px){.cards{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr;gap:8px}.row b{grid-column:1/-1}.row:first-child b{display:none}article{padding:18px}section{padding:4px 14px}}
+</style>
+</head>
+<body><main>
+<nav><strong>DentAI</strong><a href="../">Return to V2 →</a></nav>
+<h1>Compare versions</h1>
+<p>Open both versions in separate tabs and try the same synthetic X-rays. Each version keeps its own patient records in this browser.</p>
+<div class="cards">
+<article><div class="heading"><h2>Version 1</h2><span>Previous</span></div>
+<p>Original dark workspace with paired radiographs, implant landmarks and manual review.</p>
+<a href="../v1/" target="_blank" rel="noopener">Open V1 ↗</a></article>
+<article><div class="heading"><h2>Version 2</h2><span>Current</span></div>
+<p>Updated patient register, visit gallery, interactive dental arch and longitudinal research tools.</p>
+<a href="../v2/" target="_blank" rel="noopener">Open V2 ↗</a></article>
+</div>
+<section aria-label="Feature comparison">
+<div class="row"><b>Feature</b><div>Version 1</div><div>Version 2</div></div>
+<div class="row"><b>Detection</b><div>0.50 confidence cutoff</div><div>0.95 minimum for automatic acceptance. Lower scores require review.</div></div>
+<div class="row"><b>Visits</b><div>Includes preoperative scans</div><div>Starts at immediate post-op with optional six-month follow-up</div></div>
+<div class="row"><b>Calibration</b><div>Implant length</div><div>Length, diameter or grid spacing</div></div>
+<div class="row"><b>Imaging</b><div>Two-image comparison</div><div>Comparison, alignment, FDI chart, illustrative 3D arch and volume slices</div></div>
+<div class="row"><b>Research</b><div>Reference checks and CSV export</div><div>Verified trends, blinded review, agreement statistics and Excel export</div></div>
+</section>
+<footer>Both bundled detectors use synthetic training. Verify landmarks manually.<a href="https://github.com/AshwithaNalla/DentAI.github.io/compare/version-1...version-2" target="_blank" rel="noopener">Compare source code ↗</a></footer>
+</main></body></html>
