@@ -270,16 +270,15 @@ function submitForm(form,action){
   };
 }
 async function startRegister(){
-  if(matchMedia('(max-width:760px)').matches){
-    document.body.classList.add('navFolded');
-    $('navFold').textContent='☰ Menu';
-    $('navFold').setAttribute('aria-expanded','false');
+  const menu=$('navFold');
+  function setMenuFolded(folded){
+    document.body.classList.toggle('navFolded',folded);
+    menu.setAttribute('aria-expanded',String(!folded));
+    menu.title=folded?'Expand navigation':'Collapse navigation';
+    menu.setAttribute('aria-label',menu.title);
   }
-  $('navFold').onclick=()=>{
-    const folded=document.body.classList.toggle('navFolded');
-    $('navFold').textContent=folded?'☰':'‹ Hide menu';
-    $('navFold').setAttribute('aria-expanded',String(!folded));
-  };
+  setMenuFolded(matchMedia('(max-width:760px)').matches);
+  menu.onclick=()=>setMenuFolded(!document.body.classList.contains('navFolded'));
   $('begin').onclick=()=>profile(false);
   $('sample').onclick=$('demo').onclick=demo;
   $('csv').onclick=csvExport;
