@@ -418,8 +418,10 @@ function showImageSides(frame,m){
     frame.append(strip);
   }
   const left=m.orientation==='left';
-  strip.firstChild.textContent='Left · '+(left?'M':'D');
-  strip.lastChild.textContent=(left?'D':'M')+' · Right';
+  strip.firstChild.textContent=left?'Mesial on left':'Distal on left';
+  strip.lastChild.textContent=left?'Distal on right':'Mesial on right';
+  strip.firstChild.className=left?'mesialSide':'distalSide';
+  strip.lastChild.className=left?'distalSide':'mesialSide';
   strip.setAttribute('aria-label','Screen position. Mesial on the '+(left?'left':'right'));
 }
 
