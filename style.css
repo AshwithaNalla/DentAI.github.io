@@ -630,3 +630,19 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
  @media(max-width:1000px){.imageSides span:nth-child(2){display:none}}
 }
 @media print{.placement{display:none}.imageSides{display:flex;justify-content:space-between;font-size:9pt}}
+#compare .guideToggle{padding:6px 0;margin:0 0 6px;background:none;color:#95efdf;border:none;box-shadow:none}
+.guideToggle::before{content:'▸ ';font-size:14px}
+.guideToggle[aria-expanded=true]::before{content:'▾ '}
+.pointGuide{background:#091e2b;color:#dfedf4;padding:12px;border-radius:12px;font-size:13px;line-height:1.55;margin:0 0 12px}
+.pointGuide p{margin:0 0 10px}
+.pointGuide p:last-child{margin:0}
+.guideDiagram{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:10px 0}
+.guideDiagram svg{position:static;width:34%;min-width:110px;max-width:180px;margin:auto;background:#102f41;border-radius:10px}
+.guideDiagram ol{flex:1;min-width:155px;padding-left:22px;margin:0}
+.guideDiagram li{padding:4px;border-radius:5px}
+.guideDiagram li::marker{color:#7ce6d6;font-weight:bold}
+.pointGuide[data-step="0"] li:nth-child(1),
+.pointGuide[data-step="1"] li:nth-child(2),
+.pointGuide[data-step="2"] li:nth-child(3),
+.pointGuide[data-step="3"] li:nth-child(4),
+.pointGuide[data-step="4"] li:nth-child(5){background:#214f55;color:white;font-weight:600}

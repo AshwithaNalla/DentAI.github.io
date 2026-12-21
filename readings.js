@@ -133,7 +133,12 @@ async function calculatePreview(source,index,tooth){
   const scale=([x,y])=>[x*sx,y*sy];
   return {index,points:hint.points.map(scale),traces:hint.traces.map(t=>t.map(scale)),score:box.score};
 }
+function showPlacementGuide(p,show){
+  field(p,'pointGuide').hidden=!show;
+  field(p,'guideToggle').setAttribute('aria-expanded',show);
+}
 function initReading(p){
+  field(p,'guideToggle').onclick=()=>showPlacementGuide(p,field(p,'pointGuide').hidden);
   const clearPreview=()=>{
     setScanPreview(p.current,null);updateLines();
   };
@@ -200,7 +205,7 @@ function initReading(p){
     linesVisible=true;clearPreview();
     p.view.scrollIntoView({block:'nearest'});
   }
-  field(p,'manual').onclick=()=>startEditing(true);
+  field(p,'manual').onclick=()=>{showPlacementGuide(p,true);startEditing(true);};
   field(p,'editPlacement').onclick=()=>startEditing(false);
   field(p,'annotated').onclick=()=>downloadAnnotated(p);
   field(p,'verify').onclick=async()=>{
@@ -224,6 +229,19 @@ function nextPoint(m){
   for(let i=0;i<(m.calibration==='grid'?7:5);i++)if(!m.points[i])return i;
   return -1;
 }
+function pointPrompt(index,left){
+  return [
+    '1/5 · Click the screen-left edge of the implant platform at the crown end.',
+    '2/5 · Click the screen-right edge of the same platform. Check the white line.',
+    '3/5 · Click the center of the implant tip opposite the platform.',
+    '4/5 · On the left ('+(left?'M':'D')+'), click the first visible bone contact moving from the crown toward the tip.',
+    '5/5 · On the right ('+(left?'D':'M')+'), click the first visible bone contact moving from the crown toward the tip.',
+    'Grid A · Click a clearly visible grid intersection.',
+    'Grid B · Click the next intersection along the same grid line, one known spacing away.',
+    'Reference box · Click the upper-left corner of the implant bounding box.',
+    'Reference box · Click the lower-right corner of the implant bounding box.'
+  ][index];
+}
 function placementStatus(p,v){
   const m=p.reading,left=m.orientation==='left',pick=field(p,'target'),preview=p.proposal;
   field(p,'leftSide').textContent='← Left · '+(left?'Mesial (M)':'Distal (D)');
@@ -234,9 +252,10 @@ function placementStatus(p,v){
   field(p,'verify').textContent=m.verified?'✓ Confirmed':m.history.length?'Confirm update':'Confirm manual placement';
   for(const key of [...readingFields,'restore','target'])field(p,key).disabled=m.verified;
   const missing=nextPoint(m),count=m.points.slice(0,5).filter(Boolean).length;
+  field(p,'pointGuide').dataset.step=pick.value;
   field(p,'placeHint').textContent=m.verified?'Confirmed by '+(m.examiner||'examiner')+(state.sample?' · Practice only':''):
     !linesVisible?'Turn on Platform to check the points.':
-    pick.value?'Click the X-ray to place '+pick.selectedOptions[0].textContent+' · '+count+'/5 anatomical points':
+    pick.value?pointPrompt(+pick.value,left):
     preview?'Choose Edit preview to adjust these markers or Manual placement to start from scratch.':
     missing>=0?count+'/5 anatomical points · Next: '+pick.options[missing+1].textContent:
     !v?'Check the FDI tooth, calibration and landmark positions below.':

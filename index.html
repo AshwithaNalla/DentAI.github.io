@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI V2 · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 <header>
 <div class="brand"><b><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5C8 2 3 3 3 8c0 3 2 5 2 8 1 7 4 7 5 1 1-4 3-4 4 0 1 6 4 6 5-1 0-3 2-5 2-8 0-5-5-6-9-3l3 1"/></svg></b>DentAI <small style="color:#096e69;letter-spacing:0">V2</small></div>
 <nav aria-label="Research workspace">
@@ -137,6 +137,27 @@
 <div class="placement">
 <div class="placeButtons"><button class="manual">Manual placement</button><button class="editPlacement">Edit points</button><button class="verify" disabled>Confirm manual placement</button></div>
 <div class="placeHint" role="status"></div>
+<button class="guideToggle" aria-expanded="false">How to place the 5 landmarks</button>
+<div class="pointGuide" hidden>
+<p>Check the FDI tooth and <strong>Mesial on</strong> under Adjust landmarks &amp; calibration. Left and right refer to the screen. Mesial faces the dental midline. Check for a mirrored image before labeling.</p>
+<div class="guideDiagram">
+<svg viewBox="0 0 180 216" role="img" aria-label="Example diagram. Platform ends 1 and 2, apex 3 and first bone contacts 4 and 5.">
+<path d="M0 84L20 78 40 85 60 79 90 114 120 94 145 89 180 97V216H0Z" fill="#375565"/>
+<path d="M0 84L20 78 40 85 60 79M120 94L145 89 180 97" stroke="#e3f1ff" fill="none" stroke-width="2"/>
+<path d="M72 16H108L115 44H65Z" fill="#778a99"/>
+<path d="M60 44H120V100L109 163Q106 184 90 184T71 163L60 100Z" fill="#a8bdc8" stroke="#d6e7f1"/>
+<path d="M60 61L120 54M60 75L120 68M60 89L120 82M61 103L120 96M63 117L118 110M65 131L115 124M68 145L112 138M71 159L110 152M74 173L106 166" stroke="#546d7c" stroke-width="4"/>
+<path d="M30 44H150" stroke="white" stroke-width="2"/>
+<g fill="#38dec9" stroke="white" stroke-width="1.5"><circle cx="60" cy="44" r="5"/><circle cx="120" cy="44" r="5"/><circle cx="90" cy="184" r="5"/></g>
+<g fill="#ff273a" stroke="white" stroke-width="1.5"><circle cx="60" cy="79" r="5"/><circle cx="120" cy="94" r="5"/></g>
+<g fill="white" font-size="15" font-weight="700" text-anchor="middle"><text x="48" y="35">1</text><text x="132" y="35">2</text><text x="90" y="206">3</text><text x="46" y="72">4</text><text x="134" y="85">5</text></g>
+</svg>
+<ol><li>Left edge of the implant platform</li><li>Right edge of that same platform</li><li>Center of the implant tip (apex)</li><li>First visible bone contact on the left</li><li>First visible bone contact on the right</li></ol>
+</div>
+<p><strong>Example only.</strong> The implant may point up or down. For points 4 and 5, follow each implant surface from the crown toward the apex. Select where bone first touches the implant. The red markers show M and D according to the selected mesial side.</p>
+<p>Choose <strong>Manual placement</strong> and click once per prompt. To correct one point, select it under <strong>Point to place</strong> and click again. Choose <strong>Pan image</strong> to stop placing and drag existing markers.</p>
+<p>Calibrate using the known length or diameter in mm, or mark two adjacent grid intersections one known spacing apart. Enter your examiner code, check the five points and choose <strong>Confirm manual placement</strong>. Leave unclear landmarks unconfirmed.</p>
+</div>
 <div class="placeFields"><label>Point to place<select class="target" aria-label="Landmark to place"><option value="">Pan image</option><option value="0">1 · Left platform edge</option><option value="1">2 · Right platform edge</option><option value="2">3 · Implant apex</option><option value="3">4 · Left bone contact</option><option value="4">5 · Right bone contact</option><option value="5">Grid point A</option><option value="6">Grid point B</option><option value="7">Reference box upper left</option><option value="8">Reference box lower right</option></select>
 </label><label>Examiner code<input class="examiner" maxlength="80" placeholder="Required for confirmation"></label></div>
 </div>
@@ -315,7 +336,7 @@
 <script src="analysis.js?v=18"></script>
 <script src="research.js?v=3"></script>
 <script src="storage.js?v=20"></script>
-<script src="readings.js?v=24"></script>
+<script src="readings.js?v=25"></script>
 <script src="register.js?v=20"></script>
 <script src="series.js?v=29"></script>
 <script src="arch.js?v=1"></script>
