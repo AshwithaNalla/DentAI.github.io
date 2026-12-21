@@ -4,10 +4,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI V2 · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 <header>
 <div class="brand"><b><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5C8 2 3 3 3 8c0 3 2 5 2 8 1 7 4 7 5 1 1-4 3-4 4 0 1 6 4 6 5-1 0-3 2-5 2-8 0-5-5-6-9-3l3 1"/></svg></b>DentAI <small style="color:#096e69;letter-spacing:0">V2</small></div>
-<nav aria-label="Research workspace">
+<button id="navFold" aria-label="Toggle navigation" aria-expanded="true" aria-controls="workspaceNav" title="Collapse or expand navigation">‹ Hide menu</button>
+<nav id="workspaceNav" aria-label="Research workspace">
 <div class="navTitle">Workspace</div>
 <a href="#top" aria-current="page"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M2 12h20"/></svg>Implant review</a>
 <button id="imagingOpen" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/></svg>AI Diagnostic</button>
@@ -30,7 +31,7 @@
 <li>Check the patient code. Choose <b>Add X-rays</b>, select Set 1 or Set 2 and enter the FDI tooth number and known implant length in mm.</li>
 <li>Choose one visit and one PDF or image. For a batch, use up to five distinct files named with visit labels such as <b>imdt, one week, one month, three months, six months</b>.</li>
 <li>Select <b>Import and run detector</b>. Check the visit labels. Repeat for Set 2. Choose <b>Add set</b> to start Set 3 or another set. The new set is saved after you import its first image. Each set starts at immediate post-op and supports an optional six-month follow-up.</li>
-<li>Review each image under <b>Adjust landmarks &amp; calibration</b>. Check the dimensions, mesial side and points before confirming. Select <b>Save readings</b>.</li>
+<li>Review each image under <b>Adjust landmarks &amp; calibration</b>. Check the dimensions, mesial side and points before confirming. Drafts save locally. Confirm each measurement after checking the landmarks. If you revise a confirmed reading, reports retain its last confirmed values until you confirm the update.</li>
 </ol>
 <h3>Import from Excel</h3>
 <p>Open <b>Patients → Import patient_data folder</b>. Select the entire parent folder arranged like this.</p>
@@ -107,6 +108,12 @@
 <div><div class="eyebrow" id="identity"></div><h1 id="patient">Select a patient</h1></div>
 <div class="actions"><button id="toggle" aria-pressed="true">✓ AI detector boxes</button><button id="printPair">Print / PDF</button><button id="editProfile">Edit patient</button><button id="saveReview" disabled>Saved</button><button id="moreSets" hidden>＋ Add set</button><button id="import" disabled>＋ Add X-rays</button></div>
 </div>
+<div class="reviewStrip" id="reviewStrip" hidden>
+<progress id="reviewProgress" aria-label="Confirmed postoperative X-rays" max="1" value="0"></progress>
+<strong id="reviewCount"></strong>
+<button id="nextPending" title="Review the next unconfirmed X-ray">Next pending →</button>
+<span role="status" id="saveState"></span>
+</div>
 <div id="status" role="status">Loading local radiographs…</div>
 <div id="compare" hidden>
 <div class="bar tools">
@@ -133,7 +140,13 @@
 <span class="previewNotice" role="status"></span>
 </div>
 <div class="imageSides"><span class="leftSide"></span><span>Screen position</span><span class="rightSide"></span></div>
-<div class="view"><img draggable="false"><svg aria-label="Platform and crest estimates"></svg></div>
+<div class="view"><canvas class="pointLens" width="288" height="288" hidden aria-hidden="true"></canvas><img draggable="false"><svg aria-label="Platform and crest estimates"></svg></div>
+<div class="editTools">
+<button class="undoPoint" title="Undo last landmark change" disabled>↶ Undo</button>
+<button class="redoPoint" title="Redo landmark change" disabled>↷ Redo</button>
+<button class="lensToggle" aria-pressed="false" title="Show a magnified area around the pointer">3× Lens</button>
+<span class="stepStatus"></span>
+</div>
 <div class="placement">
 <div class="placeButtons"><button class="manual">Manual placement</button><button class="editPlacement">Edit points</button><button class="verify" disabled>Confirm manual placement</button></div>
 <div class="placeHint" role="status"></div>
@@ -158,7 +171,7 @@
 <p>Choose <strong>Manual placement</strong> and click once per prompt. To stop placing points, choose <strong>Stop placement</strong>. Drag a marker to correct it or drag the background to pan.</p>
 <p>Enter the known implant length in mm. For diameter or grid calibration, open <strong>Advanced settings</strong>. Enter your examiner code, check the five points and choose <strong>Confirm manual placement</strong>. Leave unclear landmarks unconfirmed.</p>
 </div>
-<div class="placeFields"><input type="hidden" class="target"><label>Examiner code<input class="examiner" maxlength="80" placeholder="Required for confirmation"></label></div>
+<div class="placeFields"><input type="hidden" class="target"><label>Examiner code<input class="examiner" maxlength="80" placeholder="Required for confirmation" autocomplete="off"></label><button class="reuseCode" hidden>Reuse examiner code</button></div>
 
 </div>
 <div class="controls">
@@ -267,6 +280,7 @@ Avoid diagonal clicks. The grid and implant may have different magnification if 
 <p>Check all five landmarks and the calibration before confirming. Calibration cannot correct every projection error.</p>
 </details>
 <div class="params"><label>Correction notes<input class="notes" maxlength="400" placeholder="Reason / observations"></label></div>
+<button class="discardRevision" hidden>Discard draft and return to confirmed reading</button>
 <button class="restore">Restore AI landmarks</button>
 <p>Use Manual placement to follow the prompts, or drag an existing marker. For grid calibration, mark two points one known spacing apart. For detector training, manually mark the implant bounding box corners and record implant presence. Verify all five anatomical landmarks and calibration.</p>
 <button class="annotated">Download annotated PNG</button><p class="precision">Two decimal places are display precision only. Measurement accuracy has not been established.</p>
@@ -424,10 +438,10 @@ Avoid diagonal clicks. The grid and implant may have different magnification if 
 <script src="ort.wasm.min.js"></script>
 <script src="analysis.js?v=18"></script>
 <script src="research.js?v=3"></script>
-<script src="storage.js?v=20"></script>
-<script src="readings.js?v=30"></script>
-<script src="register.js?v=20"></script>
-<script src="series.js?v=30"></script>
+<script src="storage.js?v=21"></script>
+<script src="readings.js?v=31"></script>
+<script src="register.js?v=21"></script>
+<script src="series.js?v=31"></script>
 <script src="arch.js?v=1"></script>
 <script src="imaging.js?v=3"></script>
 <script src="progress.js?v=4"></script>

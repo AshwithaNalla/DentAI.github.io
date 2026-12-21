@@ -145,7 +145,47 @@ function showPlacementGuide(p,show){
   field(p,'pointGuide').hidden=!show;
   field(p,'guideToggle').setAttribute('aria-expanded',show);
 }
+// Point history belongs to a single draft. Confirmation starts a fresh history.
+const pointChanges=new WeakMap();
+let lastExaminer='';
+function changesFor(m){
+  if(!pointChanges.has(m))pointChanges.set(m,{undo:[],redo:[]});
+  return pointChanges.get(m);
+}
+function pointState(p){
+  const {points,edited,manualPoint}=p.reading;
+  return {points:structuredClone(points),edited,manualPoint,target:field(p,'target').value,guided:p.guided,replaceAll:p.replaceAll};
+}
+function rememberPoints(p){
+  const h=changesFor(p.reading);
+  h.undo.push(pointState(p));
+  if(h.undo.length>50)h.undo.shift();
+  h.redo.length=0;
+}
+function movePoints(p,action){
+  const m=p.reading,h=changesFor(m);
+  if(m.verified||!h[action].length)return;
+  h[action==='undo'?'redo':'undo'].push(pointState(p));
+  const entry=h[action].pop();
+  m.points=entry.points;m.edited=entry.edited;m.manualPoint=entry.manualPoint;
+  for(const q of panes)if(q.reading===m){
+    const target=q===p&&(!['5','6'].includes(entry.target)||m.calibration==='grid')?entry.target:'';
+    q.guided=!!target&&entry.guided;q.replaceAll=entry.replaceAll;
+    field(q,'target').value=target;
+    q.view.style.cursor=target?'crosshair':'';
+    q.el.querySelector('details').open=true;
+  }
+  linesVisible=true;updateLines();refreshMarks(p);
+}
 function initReading(p){
+  field(p,'undoPoint').onclick=()=>movePoints(p,'undo');
+  field(p,'redoPoint').onclick=()=>movePoints(p,'redo');
+  field(p,'reuseCode').onclick=()=>{
+    if(!lastExaminer||p.reading.verified||state.sample)return;
+    const input=field(p,'examiner');
+    input.value=lastExaminer;
+    input.dispatchEvent(new Event('input'));
+  };
   field(p,'guideToggle').onclick=()=>showPlacementGuide(p,field(p,'pointGuide').hidden);
   const clearPreview=()=>{
     setScanPreview(p.current,null);updateLines();
@@ -200,9 +240,17 @@ function initReading(p){
     if(!e.target.open){p.guided=false;field(p,'target').value='';p.view.style.cursor='';}
     if(p.w)renderReading(p);
   };
+  field(p,'discardRevision').onclick=()=>{
+    const hash=p.current.hash,saved=state.review?.marks?.[hash];
+    if(p.reading.verified||!saved?.verified||!confirm('Discard these draft changes and restore the last confirmed reading?'))return;
+    marks.set(hash,structuredClone(saved));
+    for(const q of panes)if(q.current?.hash===hash)loadReading(q,q.current);
+    refreshMarks(p);
+  };
   field(p,'restore').onclick=()=>{
     if(p.reading.points.some(Boolean)&&!confirm('Replace the current points with the original accepted landmarks?'))return;
     const {history,examiner,notes}=p.reading;
+    pointChanges.delete(p.reading);
     delete p.reading.manualPoint;delete p.reading.aiPreview;
     Object.assign(p.reading,defaults(p.current),{history,examiner,notes,legacyVerified:false});
     loadReading(p,p.current);refreshMarks(p);
@@ -230,8 +278,10 @@ function initReading(p){
   field(p,'annotated').onclick=()=>downloadAnnotated(p);
   field(p,'verify').onclick=async()=>{
     const m=p.reading,v=measure(m);
-    if(m.verified||!v||!m.examiner.trim()||!linesVisible||saving||field(p,'target').value)return;
+    if(m.verified||!v||!m.examiner.trim()||!linesVisible||field(p,'target').value)return;
     if(!confirm('Confirm all five landmarks, mesial side and calibration for '+p.select.selectedOptions[0].textContent+'?\nExaminer '+m.examiner+' · Mesial '+roundMM(v.mesial)+' mm · Distal '+roundMM(v.distal)+' mm'+(state.sample?'\nPractice only. No patient data will be saved.':'')))return;
+    pointChanges.delete(m);
+    if(!state.sample)lastExaminer=m.examiner.trim();
     m.verified=true;m.legacyVerified=false;
     m.verifiedAt=new Date().toISOString();
     m.history.push({at:m.verifiedAt,examiner:m.examiner,notes:m.notes,points:structuredClone(m.points),
@@ -272,8 +322,16 @@ function placementStatus(p,v){
   field(p,'verify').textContent=m.verified?'✓ Confirmed':m.history.length?'Confirm update':'Confirm manual placement';
   for(const key of [...readingFields,'restore','target'])field(p,key).disabled=m.verified;
   const missing=nextPoint(m),count=m.points.slice(0,5).filter(Boolean).length;
+  const h=changesFor(m);
+  field(p,'undoPoint').disabled=m.verified||!h.undo.length;
+  field(p,'redoPoint').disabled=m.verified||!h.redo.length;
+  const reuse=field(p,'reuseCode');
+  reuse.hidden=!!(m.verified||state.sample||!lastExaminer||m.examiner.trim());
+  reuse.textContent=reuse.hidden?'Reuse code':'Use '+lastExaminer;
+  field(p,'stepStatus').textContent=m.verified?'✓ Confirmed':preview?'Review AI preview':missing>=0?(missing<5?count+' of 5 landmarks':'Mark grid spacing'):!v?'Check calibration':!m.examiner.trim()?'Enter examiner code':'Ready to confirm';
   field(p,'pointGuide').dataset.step=pick.value;
   syncCalibration(p);
+  field(p,'discardRevision').hidden=m.verified||!state.review?.marks?.[p.current?.hash]?.verified;
   field(p,'markGrid').hidden=m.verified||m.calibration!=='grid';
   field(p,'markBox').disabled=m.verified;
   const names=['left platform edge','right platform edge','implant apex','left bone contact','right bone contact','grid point A','grid point B'];
@@ -292,6 +350,7 @@ function placeLandmark(p,e){
   const r=p.img.getBoundingClientRect();
   const x=(e.clientX-r.left)*p.w/r.width,y=(e.clientY-r.top)*p.h/r.height;
   if(x<0||x>=p.w||y<0||y>=p.h)return true;
+  rememberPoints(p);
   if(+pick.value<5)p.reading.manualPoint=true;
   p.reading.points[+pick.value]=[x,y];
   p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;dirty();
@@ -338,6 +397,7 @@ function updatePoint(p,index,e){
   const r=p.img.getBoundingClientRect();
   const x=(e.clientX-r.left)*p.w/r.width,y=(e.clientY-r.top)*p.h/r.height;
   if(x<0||x>=p.w||y<0||y>=p.h)return;
+  if(!p.recordedDrag){rememberPoints(p);p.recordedDrag=true;}
   if(index<5)p.reading.manualPoint=true;
   p.reading.points[index]=[x,y];
   p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;
@@ -381,6 +441,7 @@ function renderReading(p){
   field(p,'annotated').disabled=!m.verified||!v;
   field(p,'review').textContent=v?(m.verified?'Examiner confirmed · '+(m.examiner||'legacy record'):'Provisional · '+(m.edited?'Edited':'Estimated')+' · Manual verification required'):
     r.stage===0&&!acceptedBoxes(r).length?'Preoperative · No platform reading':'Set tooth, calibration and all five anatomical landmarks to measure.';
+  if(!m.verified&&m.history?.length)field(p,'review').textContent+=' · Reports use the last confirmed reading until you confirm this update.';
   field(p,'review').classList.toggle('verified',m.verified);
   const [one,two]=panes.map(q=>q.reading);
   $('difference').textContent=one?.verified&&two?.verified&&measure(one)&&measure(two)&&one.tooth===two.tooth&&one!==two?
@@ -399,7 +460,7 @@ function keepPreview(p){
   if(!p.proposal)return;
   const m=p.reading;
   const value=measure({...m,points:[...p.proposal.points,...m.points.slice(5)]});
-  m.aiPreview={...structuredClone(p.proposal),value};
+  m.aiPreview={...structuredClone(p.proposal),value,orientation:m.orientation,tooth:m.tooth};
 }
 function levelRows(r,m,current){
   const original=originalMeasurement(r);
@@ -424,6 +485,18 @@ function renderLevels(container,current,r,m){
       cell.append(label+' '+key,num);
       container.append(cell);
     }
+  }
+  if(rows.manual&&rows.ai&&container.closest?.('.readings')){
+    const note=document.createElement('small');
+    note.className='levelDelta';
+    const sameSide=rows.preview?m.aiPreview?.orientation===m.orientation&&m.aiPreview?.tooth===m.tooth:
+      m.orientation===(['2','3'].includes(String(r.site)[0])?'left':'right')&&String(m.tooth)===String(r.site);
+    const delta=key=>{
+      const d=rows.manual[key]-rows.ai[key];
+      return (d>=.005?'+':'')+roundMM(d)+' mm';
+    };
+    note.textContent=sameSide?'Manual − AI  ·  Mesial '+delta('mesial')+'  ·  Distal '+delta('distal')+'  ·  Mean '+delta('mean'):'Check tooth and orientation before comparing measurements.';
+    container.append(note);
   }
   if(rows.preview){
     const note=document.createElement('small');

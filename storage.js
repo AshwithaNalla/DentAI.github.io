@@ -49,7 +49,18 @@ async function api(url,options={}){
       const p=e.target.result;
       if(!p||p.version!==Number(data.version))return fail(Error('Patient changed in another tab. Reopen the patient.'));
       if(options.method==='DELETE'){store.delete(id);return done(true);}
-      if(action==='review')p.review={...p.review,marks:data.marks,references:data.references,referenceHistory:data.referenceHistory,referenceMetadata:data.referenceMetadata,splits:data.splits};
+      if(action==='review'){
+        // A draft revision must never replace the last confirmed reading in reports.
+        const drafts={};
+        for(const [hash,reading] of Object.entries(data.marks)){
+          const previous=p.review?.marks?.[hash];
+          if(previous?.verified&&!reading.verified){
+            drafts[hash]=reading;
+            data.marks[hash]=previous;
+          }
+        }
+        p.review={...p.review,marks:data.marks,drafts,references:data.references,referenceHistory:data.referenceHistory,referenceMetadata:data.referenceMetadata,splits:data.splits};
+      }
       else if(action==='reference'){
         const {key,entry}=data;
         const scan=postoperative(setsOf(p).flat()).find(r=>r.hash+'/'+(p.review.marks?.[r.hash]?.tooth||r.site)===key);

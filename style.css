@@ -681,3 +681,33 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 .activeCalibration{display:inline-block;margin-left:6px;padding:2px 8px;background:#1c404c;border-radius:6px;color:#def9f5;font-size:12px}
 .advancedCalibration .params label{min-width:min(175px,100%)}
 .importAdvanced summary{color:inherit;cursor:pointer;font-weight:600;margin:8px 0}
+
+/* Version 2 review workspace */
+#navFold{display:none}
+@media screen and (min-width:1101px){
+ body:has(main:not([hidden])) #navFold{display:block;align-self:flex-start;padding:5px 10px;margin:14px 0 0 10px;font-size:13px}
+ body.navFolded:has(main:not([hidden])){--rail:58px}
+ body.navFolded:has(main:not([hidden])) header{padding:12px 6px;align-items:center}
+ body.navFolded:has(main:not([hidden])) header :is(.brand,nav,.local){display:none}
+ body.navFolded:has(main:not([hidden])) #navFold{margin:0;padding:9px;font-size:19px;align-self:center}
+ #panels .view{height:clamp(340px,38vw,61vh)}
+}
+.reviewStrip,.editTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.reviewStrip{margin:10px 0 4px;font-size:13px;color:#193f50}
+.reviewStrip progress{width:clamp(74px,12vw,155px);height:10px;accent-color:#007870}
+#saveState{margin-left:auto;font-weight:600;color:#174b51}
+@media screen{#saveReview:disabled{display:none}}
+#nextPending{font-size:12px;padding:6px 10px}
+.editTools{background:#0a1d2e;padding:7px 12px}
+#compare .editTools button{padding:5px 9px;font-size:12px;border-radius:7px}
+.editTools button:disabled{opacity:.52}
+.stepStatus{margin-left:auto;color:#a2efdd;font-weight:600;font-size:12px}
+.pointLens{position:absolute;pointer-events:none;right:12px;top:50%;transform:translateY(-50%);width:min(34%,144px);height:auto;aspect-ratio:1;border-radius:50%;outline:2px solid #aaffed;box-shadow:0 4px 14px #0009;z-index:4}
+.pointLens.nearLeft{left:12px;right:auto}
+#panels .levelDelta{color:#cbefef;line-height:1.5;font-variant-numeric:tabular-nums}
+#compare .reuseCode{font-size:12px;max-width:100%;overflow-wrap:anywhere;align-self:end}
+@media print{.editTools,.reviewStrip,.pointLens,#navFold{display:none!important}}
+@media screen and (max-width:1100px){
+ body:has(main:not([hidden])) #navFold{display:block;font-size:13px;padding:7px 12px}
+ body.navFolded:has(main:not([hidden])) #workspaceNav{display:none}
+}

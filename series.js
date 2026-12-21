@@ -102,8 +102,35 @@ async function showSetPreviews(initial){
     if(failed)$('setNotice').textContent=failed+' visit(s) need manual placement. No complete preview was available.';
   }finally{$('previewSet').disabled=false;}
 };
+function updateReviewProgress(){
+  const scans=postoperative(all());
+  const done=scans.filter(r=>marks.get(r.hash)?.verified).length;
+  $('reviewStrip').hidden=!scans.length;
+  $('reviewProgress').max=scans.length||1;
+  $('reviewProgress').value=done;
+  $('reviewCount').textContent=done+' of '+scans.length+' confirmed';
+  $('nextPending').hidden=done===scans.length;
+}
+let lastPending=null;
+$('nextPending').onclick=()=>{
+  const scans=all(),right=panes[1];
+  if(!right)return;
+  const start=scans.includes(lastPending)?scans.indexOf(lastPending):right.index;
+  const pending=scans.map((_,i)=>(start+1+i)%scans.length).filter(index=>{
+    const r=scans[index];
+    return (r.stage??r.slot)!==0&&!marks.get(r.hash)?.verified;
+  });
+  const index=lastPending&&scans.includes(lastPending)?pending[0]:pending.find(i=>!panes.some(p=>p.index===i))??pending[0];
+  if(index==null)return;
+  lastPending=scans[index];
+  const pane=panes.find(p=>p.index===index)||right;
+  if(pane.index!==index){pane.index=index;showImage(pane);}
+  pane.select.focus({preventScroll:true});
+  pane.el.scrollIntoView({block:'start'});
+};
 function refreshScanDetails(){
   if(!state)return;
+  updateReviewProgress();
   updateSetButton();
   const scans=all();
   for(const tile of document.querySelectorAll('main section [data-scan]')){
@@ -127,6 +154,7 @@ function updateVisitCard(tile,r){
   tag.classList.toggle('confirmed',!!(m.verified&&v));
 }
 function draw(){
+  updateReviewProgress();
   for(const key of ['import','editProfile','saveReview','localOnly'])$(key).hidden=!!state.sample;
   document.querySelectorAll('main section').forEach(el=>el.hidden=!!state.sample);
   $('sample').querySelector('span').textContent=state.sample?'Reset sample':'Sample X-rays';
@@ -299,6 +327,7 @@ function showImage(p){
   syncSides();
   const changed=p.current!==r;
   p.current=r;
+  field(p,'pointLens').hidden=true;
   if(changed){
     p.w=0;
     loadReading(p,r);
@@ -316,6 +345,34 @@ function showImage(p){
   p.el.querySelector('.info strong').textContent=(r.model?.name||'Experimental YOLOv8n (legacy)')+' · '+(r.inferenceError?'Model unavailable · ':'')+scoreText(r);
   p.el.querySelector('.info').title=r.name;
 }
+function setupLens(p){
+  const canvas=field(p,'pointLens'),button=field(p,'lensToggle');
+  let enabled=false;
+  button.onclick=()=>{
+    enabled=!enabled;
+    button.setAttribute('aria-pressed',String(enabled));
+    canvas.hidden=true;
+  };
+  p.view.addEventListener('pointerleave',()=>canvas.hidden=true);
+  p.view.addEventListener('pointermove',e=>{
+    if(!enabled||!p.w||!p.img.complete||!p.img.naturalWidth)return;
+    const rect=p.img.getBoundingClientRect(),area=p.view.getBoundingClientRect();
+    const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+    if(!(x>=0&&x<=1&&y>=0&&y<=1)){canvas.hidden=true;return;}
+    canvas.hidden=false;
+    canvas.classList.toggle('nearLeft',e.clientX>area.left+area.width/2);
+    const size=canvas.width,c=canvas.getContext('2d'),half=size/2;
+    const crop=canvas.offsetWidth*p.img.naturalWidth/rect.width/3;
+    c.fillStyle='black';c.fillRect(0,0,size,size);
+    c.save();c.filter=p.img.style.filter||'none';
+    c.drawImage(p.img,x*p.img.naturalWidth-crop/2,y*p.img.naturalHeight-crop/2,crop,crop,0,0,size,size);
+    c.restore();c.translate(half,half);
+    c.beginPath();c.moveTo(-24,0);c.lineTo(-5,0);c.moveTo(5,0);c.lineTo(24,0);
+    c.moveTo(0,-24);c.lineTo(0,-5);c.moveTo(0,5);c.lineTo(0,24);
+    c.lineWidth=5;c.strokeStyle='#001e2a';c.stroke();
+    c.lineWidth=2;c.strokeStyle='#6effdf';c.stroke();c.resetTransform();
+  });
+}
 function createPane(side,index){
   const el=$('pane').content.firstElementChild.cloneNode(true);
   const view=el.querySelector('.view'),select=el.querySelector('select');
@@ -329,7 +386,7 @@ function createPane(side,index){
   el.querySelector('.expand').onclick=()=>{
     selected=p.index;enlarged=boxes;inspect();$('zoom').showModal();
   };
-  initReading(p);
+  initReading(p);setupLens(p);
   const [light,contrast]=el.querySelectorAll('.controls input');
   light.oninput=contrast.oninput=()=>{
     p.img.style.filter='brightness('+light.value+'%) contrast('+contrast.value+'%)';
@@ -343,6 +400,7 @@ function createPane(side,index){
   let drag,landmark=-1;
   view.onpointerdown=e=>{
     if(!e.isPrimary||placeLandmark(p,e))return;
+    p.recordedDrag=false;
     landmark=nearbyPoint(p,e);
     if(landmark>=0){view.setPointerCapture(e.pointerId);return;}
     view.setPointerCapture(e.pointerId);

@@ -1,14 +1,27 @@
 let directory=[],editing=false,unsaved=false,saving=false;
 const jsonRequest=(method,data)=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+let saveTimer,activeSave;
 function dirty(){
-  if(state?.sample)return;
+  if(!state||state.sample)return;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>persist(),1200);
+  $('saveState').textContent='Unsaved changes';
   unsaved=true;
   $('saveReview').textContent='Save readings';
   $('saveReview').disabled=false;
 }
 async function persist(){
+  clearTimeout(saveTimer);
+  if(activeSave){
+    if((await activeSave)===false)return false;
+    return persist();
+  }
   if(!unsaved)return true;
-  if(saving)return false;
+  activeSave=writeReview();
+  try{return await activeSave;}finally{activeSave=null;}
+}
+async function writeReview(){
+  $('saveState').textContent='Saving…';
   saving=true;
   const current=state;
   const payload={version:state.version,marks:Object.fromEntries(marks),references:Object.fromEntries(references),referenceHistory:Object.fromEntries(referenceHistory),referenceMetadata:Object.fromEntries(referenceMetadata),splits:Object.fromEntries(splits)};
@@ -17,13 +30,25 @@ async function persist(){
     const result=await api('/'+state.id+'/review',jsonRequest('PUT',payload));
     if(current!==state)return false;
     current.version=result.version;
-    if(snapshot!==JSON.stringify({version:payload.version,marks:Object.fromEntries(marks),references:Object.fromEntries(references),referenceHistory:Object.fromEntries(referenceHistory),referenceMetadata:Object.fromEntries(referenceMetadata),splits:Object.fromEntries(splits)}))return false;
+    const committed=current.review.marks??={};
+    for(const [hash,m] of Object.entries(JSON.parse(snapshot).marks)){
+      if(m.verified||!committed[hash]?.verified)committed[hash]=m;
+    }
+    if(snapshot!==JSON.stringify({version:payload.version,marks:Object.fromEntries(marks),references:Object.fromEntries(references),referenceHistory:Object.fromEntries(referenceHistory),referenceMetadata:Object.fromEntries(referenceMetadata),splits:Object.fromEntries(splits)})){
+      dirty();
+      return null;
+    }
     unsaved=false;
     $('saveReview').disabled=true;
     $('saveReview').textContent='Saved';
-    status('Readings saved locally for '+state.code+' · '+state.patient);
+    $('saveState').textContent='Saved locally';
+    if($('status').classList.contains('error'))status('Readings saved locally.');
     return true;
-  }catch(err){status(err.message,true);return false;}
+  }catch(err){
+    $('saveState').textContent='Not saved';
+    $('saveReview').textContent='Retry save';
+    status(err.message,true);return false;
+  }
   finally{saving=false;}
 }
 window.onbeforeunload=e=>{if(unsaved){e.preventDefault();e.returnValue=true;}};
@@ -46,12 +71,15 @@ async function openRecord(id){
 }
 function displayRecord(next){
   clearPanels();
-  state=next;
+  state=next;lastPending=null;
+  clearTimeout(saveTimer);
+  unsaved=false;
+  $('saveState').textContent=state.sample?'Practice only · changes are temporary':'Saved locally';
   $('welcome').hidden=true;
   document.querySelector('main').hidden=false;
   $('printPair').disabled=!all().length;
   $("toggle").disabled=false;
-  for(const [key,v] of Object.entries(next.review.marks||{}))marks.set(key,v);
+  for(const [key,v] of Object.entries({...next.review.marks,...next.review.drafts}))marks.set(key,structuredClone(v));
   for(const [key,v] of Object.entries(next.review.references||{}))references.set(key,v);
   for(const [k,v] of Object.entries(next.review.referenceHistory||{}))referenceHistory.set(k,v);
   for(const [k,v] of Object.entries(next.review.referenceMetadata||{}))referenceMetadata.set(k,v);
@@ -242,6 +270,16 @@ function submitForm(form,action){
   };
 }
 async function startRegister(){
+  if(matchMedia('(max-width:760px)').matches){
+    document.body.classList.add('navFolded');
+    $('navFold').textContent='☰ Menu';
+    $('navFold').setAttribute('aria-expanded','false');
+  }
+  $('navFold').onclick=()=>{
+    const folded=document.body.classList.toggle('navFolded');
+    $('navFold').textContent=folded?'☰':'‹ Hide menu';
+    $('navFold').setAttribute('aria-expanded',String(!folded));
+  };
   $('begin').onclick=()=>profile(false);
   $('sample').onclick=$('demo').onclick=demo;
   $('csv').onclick=csvExport;
