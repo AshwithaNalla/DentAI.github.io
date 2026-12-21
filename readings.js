@@ -304,15 +304,10 @@ function renderLevels(container,current,r){
   const prior=current?null:originalMeasurement(r);
   const values=current||prior;
   container.replaceChildren();
-  if(prior){
-    const note=document.createElement('small');
-    note.textContent='Original AI estimate only · Not accepted for measurement';
-    container.append(note);
-  }
   for(const [title,n] of [['Mesial',values?.mesial],['Distal',values?.distal],['Mean',values?.mean]]){
     const cell=document.createElement('div'),num=document.createElement('strong');
     num.textContent=Number.isFinite(n)?roundMM(n)+' mm':'—';
-    cell.append(title,num);
+    cell.append(prior?'AI '+title.toLowerCase():title,num);
     container.append(cell);
   }
 }
