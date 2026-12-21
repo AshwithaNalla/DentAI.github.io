@@ -663,3 +663,16 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 .visitImage .xrayInfo>span{padding:2px 5px}
 .visitImage:has(.panelLocation:not([hidden])) .xrayInfo{top:39px}
 @media print{.xrayInfo>span:last-child{display:none}}
+.calGuide{background:#081b2b;border:1px solid #36556b;border-radius:10px;padding:4px 12px;margin:10px 0;color:#d5e4f1}
+.calGuide p{margin:7px 0 10px}
+.calMethods{display:flex;flex-direction:column;gap:7px}
+.calMethods>div{padding:10px 12px;border-radius:8px;background:#ffffff08;border:1px solid #ffffff18}
+.calMethods strong{color:white}
+.calMethods ol{margin:4px 0;padding-left:20px}
+.readings:has(.calibration option[value="length"]:checked) [data-method="length"],
+.readings:has(.calibration option[value="diameter"]:checked) [data-method="diameter"],
+.readings:has(.calibration option[value="grid"]:checked) [data-method="grid"]{order:-1;border-color:#65d8c5;background:#104340}
+.calMethods>div::before{content:"Selected";float:right;margin-left:6px;color:#92f5e1;font-size:12px;font-weight:600;display:none}
+.readings:has(.calibration option[value="length"]:checked) [data-method="length"]::before,
+.readings:has(.calibration option[value="diameter"]:checked) [data-method="diameter"]::before,
+.readings:has(.calibration option[value="grid"]:checked) [data-method="grid"]::before{display:block}

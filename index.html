@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI V2 · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="style.css?v=40">
 <header>
 <div class="brand"><b><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5C8 2 3 3 3 8c0 3 2 5 2 8 1 7 4 7 5 1 1-4 3-4 4 0 1 6 4 6 5-1 0-3 2-5 2-8 0-5-5-6-9-3l3 1"/></svg></b>DentAI <small style="color:#096e69;letter-spacing:0">V2</small></div>
 <nav aria-label="Research workspace">
@@ -178,6 +178,32 @@
 <label>Mesial on<select class="orientation"><option value="left">Left</option><option value="right">Right</option></select></label>
 </div>
 <div class="params"><label>Calibration method<select class="calibration"><option value="length">Implant length</option><option value="diameter">Implant diameter</option><option value="grid">Known grid spacing</option></select></label><label>Diameter (mm)<input class="diameter" type="number" min="0.01" max="100" step="any"></label><label>Grid spacing (mm)<input class="gridSpacing" type="number" min="0.01" max="100" step="any"></label></div>
+<details class="calGuide">
+<summary>How to calibrate this X-ray</summary>
+<p>Choose one known distance to convert pixels to millimetres. Calibrate each X-ray separately and use a consistent method across visits.</p>
+<div class="calMethods">
+<div data-method="length">
+<strong>Implant length</strong>
+<ol><li>Enter the documented length in <b>Length (mm)</b>.</li>
+<li>Mark both platform edges (1 and 2) and the centre of the apex (3). DentAI measures from the platform midpoint to the apex.</li></ol>
+Check that both ends are visible and match the documented length.
+</div>
+<div data-method="diameter">
+<strong>Implant diameter</strong>
+<ol><li>Enter the known platform width in <b>Diameter (mm)</b>.</li>
+<li>Mark the left and right edges of the same platform (1 and 2). DentAI uses the distance between them.</li></ol>
+Check the platform specification. The implant body may have a different diameter.
+</div>
+<div data-method="grid">
+<strong>Known grid spacing</strong>
+<ol><li>Enter the verified distance between adjacent grid lines in <b>Grid spacing (mm)</b>.</li>
+<li>Choose <b>Mark grid spacing</b>. Click a clear intersection, then the next intersection along the same line, one square away.</li></ol>
+Avoid diagonal clicks. The grid and implant may have different magnification if they lie in different planes.
+</div>
+</div>
+<p><b>Example only</b> · A 10 mm implant spanning 200 pixels gives 10 ÷ 200 = 0.05 mm per pixel. A 20-pixel distance along the implant axis would then measure 1.00 mm.</p>
+<p>Check all five landmarks and the calibration before confirming. Calibration cannot correct every projection error.</p>
+</details>
 <div class="params"><label>Correction notes<input class="notes" maxlength="400" placeholder="Reason / observations"></label></div>
 <button class="markGrid" hidden>Mark grid spacing</button>
 <button class="restore">Restore AI landmarks</button>
