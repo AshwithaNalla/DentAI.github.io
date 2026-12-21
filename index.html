@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI V2 · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=34">
 <header>
 <div class="brand"><b><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5C8 2 3 3 3 8c0 3 2 5 2 8 1 7 4 7 5 1 1-4 3-4 4 0 1 6 4 6 5-1 0-3 2-5 2-8 0-5-5-6-9-3l3 1"/></svg></b>DentAI <small style="color:#096e69;letter-spacing:0">V2</small></div>
 <nav aria-label="Research workspace">
@@ -132,7 +132,14 @@
 <button class="useDraft" hidden>Use as editable draft</button>
 <span class="previewNotice" role="status"></span>
 </div>
+<div class="imageSides"><span class="leftSide"></span><span>Screen position</span><span class="rightSide"></span></div>
 <div class="view"><img draggable="false"><svg aria-label="Platform and crest estimates"></svg></div>
+<div class="placement">
+<div class="placeButtons"><button class="manual">Manual placement</button><button class="editPlacement">Edit points</button><button class="verify" disabled>Confirm manual placement</button></div>
+<div class="placeHint" role="status"></div>
+<div class="placeFields"><label>Point to place<select class="target" aria-label="Landmark to place"><option value="">Pan image</option><option value="0">1 · Left platform edge</option><option value="1">2 · Right platform edge</option><option value="2">3 · Implant apex</option><option value="3">4 · Left bone contact</option><option value="4">5 · Right bone contact</option><option value="5">Grid point A</option><option value="6">Grid point B</option><option value="7">Reference box upper left</option><option value="8">Reference box lower right</option></select>
+</label><label>Examiner code<input class="examiner" maxlength="80" placeholder="Required for confirmation"></label></div>
+</div>
 <div class="controls">
 <button class="less" title="Zoom out">−</button><button class="scale" title="Fit image"></button><button class="more" title="Zoom in">+</button>
 <label>Brightness<input type="range" min="40" max="200" value="100"></label>
@@ -150,11 +157,10 @@
 <label>Mesial on<select class="orientation"><option value="left">Left</option><option value="right">Right</option></select></label>
 </div>
 <div class="params"><label>Calibration method<select class="calibration"><option value="length">Implant length</option><option value="diameter">Implant diameter</option><option value="grid">Known grid spacing</option></select></label><label>Diameter (mm)<input class="diameter" type="number" min="0.01" max="100" step="any"></label><label>Grid spacing (mm)<input class="gridSpacing" type="number" min="0.01" max="100" step="any"></label></div>
-<div class="params"><label>Examiner code<input class="examiner" maxlength="80" placeholder="Required for confirmation"></label><label>Correction notes<input class="notes" maxlength="400" placeholder="Reason / observations"></label></div>
-<div class="editrow"><select class="target" aria-label="Landmark to place"><option value="">Pan image</option><option value="0">1 · Left platform edge</option><option value="1">2 · Right platform edge</option><option value="2">3 · Implant apex</option><option value="3">4 · Left bone contact</option><option value="4">5 · Right bone contact</option><option value="5">Grid point A</option><option value="6">Grid point B</option><option value="7">Reference box upper left</option><option value="8">Reference box lower right</option></select>
-<button class="restore">Restore AI landmarks</button><button class="manual">Manual placement</button></div>
+<div class="params"><label>Correction notes<input class="notes" maxlength="400" placeholder="Reason / observations"></label></div>
+<button class="restore">Restore AI landmarks</button>
 <p>Choose a landmark and click its position on the X-ray, or drag an existing marker. For grid calibration, mark two points one known spacing apart. For detector training, manually mark the implant bounding box corners and record implant presence. Verify all five anatomical landmarks and calibration.</p>
-<button class="verify">Confirm landmarks</button><button class="annotated">Download annotated PNG</button><p class="precision">Two decimal places are display precision only. Measurement accuracy has not been established.</p>
+<button class="annotated">Download annotated PNG</button><p class="precision">Two decimal places are display precision only. Measurement accuracy has not been established.</p>
 </details>
 <details class="researchOptions"><summary>Optional research checks</summary>
 <details class="stability">
@@ -309,9 +315,9 @@
 <script src="analysis.js?v=18"></script>
 <script src="research.js?v=3"></script>
 <script src="storage.js?v=20"></script>
-<script src="readings.js?v=23"></script>
+<script src="readings.js?v=24"></script>
 <script src="register.js?v=20"></script>
-<script src="series.js?v=28"></script>
+<script src="series.js?v=29"></script>
 <script src="arch.js?v=1"></script>
 <script src="imaging.js?v=3"></script>
 <script src="progress.js?v=4"></script>

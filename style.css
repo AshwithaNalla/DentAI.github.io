@@ -612,3 +612,21 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 #progressDialog #studyTabs button[aria-pressed=true]{background:#086a63;color:white}
 #blindDialog #blindStage #blindImage{object-fit:fill}
 @media print{body:has(#blindDialog[open])>*{display:none!important}}
+@media screen{
+ #panels .paneltop b{background:#134f50;border:1px solid #438483;padding:6px 10px;border-radius:8px;color:#afffed;font-size:13px}
+ #panels article+article .paneltop b{background:#1e416e;border-color:#5078ad;color:#d5e7ff}
+ .imageSides,.placeButtons,.placeFields{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+ .imageSides{justify-content:space-between;padding:7px 10px;background:#071622}
+ .imageSides span{font-size:12px;font-weight:600;color:#f1f7fa}
+ .imageSides span:nth-child(2){color:#a2bacd;font-size:11px}
+ .placement{padding:12px;background:#132e40;border-bottom:1px solid #ffffff20}
+ #compare .placeButtons button{flex:auto;font-size:13px;padding:9px}
+ #compare .placeButtons .verify{background:#99ecda;color:#103436}
+ #compare .verify:disabled{cursor:default;opacity:.76}
+ .placeHint{font-size:13px;color:#ffe1aa;margin:9px 0}
+ .placeFields label{flex:1;min-width:135px;color:#d3e4f0;font-size:12px}
+ .placeFields :is(input,select){display:block;margin-top:4px;width:100%;border-radius:7px;border:1px solid #4d687b;background:#0b1b2e;color:white;font-size:13px;height:35px;padding:5px}
+ .panelLocation{position:absolute;top:9px;left:9px;background:#102c41eb;color:white;padding:4px 9px;border-radius:7px;font-weight:600;z-index:1}
+ @media(max-width:1000px){.imageSides span:nth-child(2){display:none}}
+}
+@media print{.placement{display:none}.imageSides{display:flex;justify-content:space-between;font-size:9pt}}

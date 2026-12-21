@@ -64,6 +64,7 @@ const field=(p,name)=>p.el.querySelector('.'+name);
 function loadReading(p,r){
   if(!marks.has(r.hash))marks.set(r.hash,defaults(r));
   p.reading=marks.get(r.hash);
+  p.guided=false;
   p.proposal=previewByScan.get(r)||null;
   const choice=field(p,'candidateChoice');
   choice.replaceChildren(...candidateBoxes(r).map((box,i)=>new Option(
@@ -82,7 +83,7 @@ function loadReading(p,r){
   field(p,'stability').open=false;
   for(const key of readingFields)field(p,key).value=p.reading[key];
   field(p,'target').value='';
-  p.el.querySelector('details').open=true;
+  p.el.querySelector('details').open=!p.reading.verified;
   p.el.querySelector('svg').replaceChildren();
   p.view.style.cursor='';
 }
@@ -163,51 +164,97 @@ function initReading(p){
       m.orientation=['2','3'].includes(m.tooth[0])?'left':'right';
       field(p,'orientation').value=m.orientation;
     }
-    m.verified=false;if(!['examiner','notes'].includes(key))m.edited=true;m.legacyVerified=false;
+    m.verified=false;delete m.verifiedAt;if(!['examiner','notes'].includes(key))m.edited=true;m.legacyVerified=false;
     refreshMarks(p);
   };
   field(p,'target').onchange=()=>{
-    clearPreview();
+    p.guided=false;
+    p.el.querySelector('details').open=true;
+    linesVisible=true;clearPreview();
     p.view.style.cursor=field(p,'target').value?'crosshair':'';
   };
   p.el.querySelector('details').ontoggle=e=>{
-    if(!e.target.open){field(p,'target').value='';p.view.style.cursor='';}
+    if(!e.target.open){p.guided=false;field(p,'target').value='';p.view.style.cursor='';}
     if(p.w)renderReading(p);
   };
   field(p,'restore').onclick=()=>{
+    if(p.reading.points.some(Boolean)&&!confirm('Replace the current points with the original accepted landmarks?'))return;
     const {history,examiner,notes}=p.reading;
     Object.assign(p.reading,defaults(p.current),{history,examiner,notes,legacyVerified:false});
     loadReading(p,p.current);refreshMarks(p);
   };
-  field(p,'manual').onclick=()=>{
-    clearPreview();
-    p.reading.points=[];p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;
-    field(p,'target').value='0';p.view.style.cursor='crosshair';refreshMarks(p);
-  };
-  field(p,'annotated').onclick=()=>downloadAnnotated(p);
-  field(p,'verify').onclick=()=>{
-    if(!p.reading.verified&&(!measure(p.reading)||!p.reading.examiner.trim()))return;
-    p.reading.verified=!p.reading.verified;p.reading.legacyVerified=false;
-    if(p.reading.verified){
-      const m=p.reading;
-      m.verifiedAt=new Date().toISOString();
-      m.history.push({at:m.verifiedAt,examiner:m.examiner,notes:m.notes,points:structuredClone(m.points),
-        calibration:m.calibration,length:m.length,diameter:m.diameter,gridSpacing:m.gridSpacing,
-        tooth:m.tooth,orientation:m.orientation,measurement:measure(m),edited:m.edited});
+  function startEditing(guided){
+    const m=p.reading;
+    if(m.verified){
+      m.verified=false;m.legacyVerified=false;
+      delete m.verifiedAt;
+      refreshMarks(p);
     }
-    if(p.reading.verified)p.el.querySelector('details').open=false;
+    if(!guided&&p.proposal)field(p,'useDraft').click();
+    p.el.querySelector('details').open=true;
+    p.guided=guided;
+    const first=nextPoint(m);
+    p.replaceAll=guided&&first<0;
+    field(p,'target').value=guided?String(first<0?0:first):'';
+    p.view.style.cursor=guided?'crosshair':'';
+    linesVisible=true;clearPreview();
+    p.view.scrollIntoView({block:'nearest'});
+  }
+  field(p,'manual').onclick=()=>startEditing(true);
+  field(p,'editPlacement').onclick=()=>startEditing(false);
+  field(p,'annotated').onclick=()=>downloadAnnotated(p);
+  field(p,'verify').onclick=async()=>{
+    const m=p.reading,v=measure(m);
+    if(m.verified||!v||!m.examiner.trim()||!linesVisible||saving||field(p,'target').value)return;
+    if(!confirm('Confirm all five landmarks, mesial side and calibration for '+p.select.selectedOptions[0].textContent+'?\nExaminer '+m.examiner+' · Mesial '+roundMM(v.mesial)+' mm · Distal '+roundMM(v.distal)+' mm'+(state.sample?'\nPractice only. No patient data will be saved.':'')))return;
+    m.verified=true;m.legacyVerified=false;
+    m.verifiedAt=new Date().toISOString();
+    m.history.push({at:m.verifiedAt,examiner:m.examiner,notes:m.notes,points:structuredClone(m.points),
+      calibration:m.calibration,length:m.length,diameter:m.diameter,gridSpacing:m.gridSpacing,
+      tooth:m.tooth,orientation:m.orientation,measurement:v,edited:m.edited});
+    for(const q of panes)if(q.reading===m){
+      q.guided=false;field(q,'target').value='';q.view.style.cursor='';
+      q.el.querySelector('details').open=false;
+    }
     refreshMarks(p);
+    if(!state.sample&&!await persist())alert('Confirmation is in this tab only. Check the save status before leaving.');
   };
+}
+function nextPoint(m){
+  for(let i=0;i<(m.calibration==='grid'?7:5);i++)if(!m.points[i])return i;
+  return -1;
+}
+function placementStatus(p,v){
+  const m=p.reading,left=m.orientation==='left',pick=field(p,'target'),preview=p.proposal;
+  field(p,'leftSide').textContent='← Left · '+(left?'Mesial (M)':'Distal (D)');
+  field(p,'rightSide').textContent=(left?'Distal (D)':'Mesial (M)')+' · Right →';
+  field(p,'editPlacement').textContent=m.verified?'Edit confirmed points':preview?'Edit preview':'Edit points';
+  field(p,'manual').hidden=m.verified;
+  field(p,'verify').disabled=m.verified||!v||!m.examiner.trim()||!linesVisible||!!pick.value;
+  field(p,'verify').textContent=m.verified?'✓ Confirmed':m.history.length?'Confirm update':'Confirm manual placement';
+  for(const key of [...readingFields,'restore','target'])field(p,key).disabled=m.verified;
+  const missing=nextPoint(m),count=m.points.slice(0,5).filter(Boolean).length;
+  field(p,'placeHint').textContent=m.verified?'Confirmed by '+(m.examiner||'examiner')+(state.sample?' · Practice only':''):
+    !linesVisible?'Turn on Platform to check the points.':
+    pick.value?'Click the X-ray to place '+pick.selectedOptions[0].textContent+' · '+count+'/5 anatomical points':
+    preview?'Choose Edit preview to adjust these markers or Manual placement to start from scratch.':
+    missing>=0?count+'/5 anatomical points · Next: '+pick.options[missing+1].textContent:
+    !v?'Check the FDI tooth, calibration and landmark positions below.':
+    !m.examiner.trim()?'Check all five points and enter your examiner code to confirm.':
+    'Verify the positions and calibration, then confirm.';
 }
 function placeLandmark(p,e){
   const pick=field(p,'target');
-  if(!pick.value||!p.w||e.button!==0)return false;
+  if(!pick.value||!linesVisible||p.reading.verified||!p.w||e.button!==0)return false;
   const r=p.img.getBoundingClientRect();
   const x=(e.clientX-r.left)*p.w/r.width,y=(e.clientY-r.top)*p.h/r.height;
   if(x<0||x>=p.w||y<0||y>=p.h)return true;
   p.reading.points[+pick.value]=[x,y];
   p.reading.edited=true;p.reading.verified=false;p.reading.legacyVerified=false;dirty();
-  pick.value='';p.view.style.cursor='';
+  const next=p.guided?(p.replaceAll&&+pick.value<4?+pick.value+1:nextPoint(p.reading)):-1;
+  pick.value=next<0?'':String(next);
+  if(next<0)p.guided=false;
+  p.view.style.cursor=next<0?'':'crosshair';
   linesVisible=true;updateLines();
   refreshMarks(p);
   return true;
@@ -252,7 +299,7 @@ function updatePoint(p,index,e){
   refreshMarks(p);
 }
 function nearbyPoint(p,e){
-  if(!p.el.querySelector('details').open||!p.w)return -1;
+  if(!linesVisible||p.reading.verified||!p.el.querySelector('details').open||!p.w)return -1;
   const bounds=p.img.getBoundingClientRect();
   return p.reading.points.findIndex(pt=>pt&&Math.hypot(
     bounds.left+pt[0]*bounds.width/p.w-e.clientX,bounds.top+pt[1]*bounds.height/p.h-e.clientY)<12);
@@ -277,8 +324,7 @@ function renderReading(p){
     preview?{hint:preview,reviewBox:reviewBox(r,preview,boxes)}:r,map,p.el.querySelector('details').open);
   const v=measure(m);
   renderAccuracy(p,v);
-  field(p,'verify').disabled=!v||(!m.verified&&!m.examiner.trim());
-  field(p,'verify').textContent=m.verified?'Reopen review':'Confirm landmarks';
+  placementStatus(p,v);
   const result=field(p,'result');
   renderLevels(result,v,r);
   const baseline=baselineChange(state,r,m,v,marks);

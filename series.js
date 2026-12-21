@@ -90,7 +90,7 @@ async function showSetPreviews(initial){
         const proposal=await calculatePreview(r,index,tooth);
         if(state!==patient)return;
         const latest=marks.get(r.hash)||defaults(r);
-        if(latest.tooth===tooth&&!latest.verified&&!latest.points.slice(0,5).some(Boolean)&&!previewByScan.has(r))setScanPreview(r,proposal);
+        if(!panes.some(p=>p.current===r&&(p.guided||field(p,'target').value))&&latest.tooth===tooth&&!latest.verified&&!latest.points.slice(0,5).some(Boolean)&&!previewByScan.has(r))setScanPreview(r,proposal);
       }catch{failed++;}
     }
     if(state!==patient)return;
@@ -186,7 +186,8 @@ function draw(){
         tile.setAttribute('aria-label','Enlarge '+label+' in Set '+(j+1));
         const im=new Image();
         im.src=imageSource(r,boxes);im.alt=r.name;
-        tile.append(im);
+        const badge=document.createElement('span');badge.className='panelLocation';
+        tile.append(im,badge);
         tile.onclick=()=>{selected=all().indexOf(r);enlarged=boxes;inspect();$('zoom').showModal();};
         card.innerHTML='<h3></h3><div class="visitConfidence"></div><div class="result"></div><div class="visitActions"><span class="reviewTag"></span><button aria-expanded="false">Details</button></div>';
         card.querySelector('h3').textContent=label;
@@ -213,6 +214,7 @@ function draw(){
       row.append(tile);
     }
   }
+  syncSides();
   if(!autoPreviewed.has(state)){
     autoPreviewed.add(state);
     if(updateSetButton().length)showSetPreviews(true);
@@ -283,9 +285,17 @@ function zoomAt(p,ratio,x=.5,y=.5){
     paint(item);
   }
 }
+function syncSides(){
+  document.querySelectorAll('.visitCard').forEach(card=>{
+    const side=panes.map((p,i)=>p.index===Number(card.dataset.scan)?(i?'Right':'Left'):'').filter(Boolean);
+    const badge=card.querySelector('.panelLocation');
+    badge.textContent=side.join(' + ');badge.hidden=!side.length;
+  });
+}
 function showImage(p){
   const r=all()[p.index];
   p.select.value=p.index;
+  syncSides();
   const changed=p.current!==r;
   p.current=r;
   if(changed){
@@ -408,7 +418,7 @@ window.addEventListener('beforeprint',()=>{
   pair.id='paperPair';
   for(const p of panes){
     const el=p.el.cloneNode(true);
-    el.querySelector('.paneltop').textContent=p.select.selectedOptions[0].textContent;
+    el.querySelector('.paneltop').textContent=p.el.querySelector('.paneltop b').textContent+' · '+p.select.selectedOptions[0].textContent;
     el.querySelectorAll('details').forEach(d=>d.open=false);
     const view=el.querySelector('.view');
     const width=330,height=Math.min(480,Math.ceil(width*p.h/p.w)||480);
