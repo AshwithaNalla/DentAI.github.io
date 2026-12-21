@@ -61,6 +61,13 @@ const defaults=r=>({
 });
 const readingFields=['tooth','length','orientation','diameter','calibration','gridSpacing','examiner','notes'];
 const field=(p,name)=>p.el.querySelector('.'+name);
+function syncCalibration(p,loading=false){
+  const method=p.reading.calibration||'length';
+  const labels={length:'Implant length',diameter:'Implant diameter',grid:'Grid spacing'};
+  for(const key of Object.keys(labels))field(p,key+'Field').hidden=key!==method;
+  field(p,'activeCalibration').textContent=labels[method]||'Select method';
+  if(loading)field(p,'advancedCalibration').open=method!=='length';
+}
 function loadReading(p,r){
   if(!marks.has(r.hash))marks.set(r.hash,defaults(r));
   p.reading=marks.get(r.hash);
@@ -82,6 +89,7 @@ function loadReading(p,r){
   field(p,'accuracy').open=false;
   field(p,'stability').open=false;
   for(const key of readingFields)field(p,key).value=p.reading[key];
+  syncCalibration(p,true);
   field(p,'target').value='';
   p.el.querySelector('details').open=!p.reading.verified;
   p.el.querySelector('svg').replaceChildren();
@@ -265,6 +273,7 @@ function placementStatus(p,v){
   for(const key of [...readingFields,'restore','target'])field(p,key).disabled=m.verified;
   const missing=nextPoint(m),count=m.points.slice(0,5).filter(Boolean).length;
   field(p,'pointGuide').dataset.step=pick.value;
+  syncCalibration(p);
   field(p,'markGrid').hidden=m.verified||m.calibration!=='grid';
   field(p,'markBox').disabled=m.verified;
   const names=['left platform edge','right platform edge','implant apex','left bone contact','right bone contact','grid point A','grid point B'];

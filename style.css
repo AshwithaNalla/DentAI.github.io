@@ -677,3 +677,7 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 .readings:has(.calibration option[value="diameter"]:checked) [data-method="diameter"]::before,
 .readings:has(.calibration option[value="grid"]:checked) [data-method="grid"]::before{display:block}
 .calMethods .calDiagram{display:block;clear:both;width:100%;max-width:420px;height:auto;margin:10px auto;pointer-events:none}
+.advancedCalibration{padding:4px 12px;border:1px solid #36556b;border-radius:10px;background:#0c2032}
+.activeCalibration{display:inline-block;margin-left:6px;padding:2px 8px;background:#1c404c;border-radius:6px;color:#def9f5;font-size:12px}
+.advancedCalibration .params label{min-width:min(175px,100%)}
+.importAdvanced summary{color:inherit;cursor:pointer;font-weight:600;margin:8px 0}
