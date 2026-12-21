@@ -676,3 +676,4 @@ dialog#profile:not(#zoom){width:min(540px,95vw);overflow:auto}
 .readings:has(.calibration option[value="length"]:checked) [data-method="length"]::before,
 .readings:has(.calibration option[value="diameter"]:checked) [data-method="diameter"]::before,
 .readings:has(.calibration option[value="grid"]:checked) [data-method="grid"]::before{display:block}
+.calMethods .calDiagram{display:block;clear:both;width:100%;max-width:420px;height:auto;margin:10px auto;pointer-events:none}

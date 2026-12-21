@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,"><title>DentAI V2 · Paired radiographs</title>
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 <header>
 <div class="brand"><b><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5C8 2 3 3 3 8c0 3 2 5 2 8 1 7 4 7 5 1 1-4 3-4 4 0 1 6 4 6 5-1 0-3 2-5 2-8 0-5-5-6-9-3l3 1"/></svg></b>DentAI <small style="color:#096e69;letter-spacing:0">V2</small></div>
 <nav aria-label="Research workspace">
@@ -181,21 +181,71 @@
 <details class="calGuide">
 <summary>How to calibrate this X-ray</summary>
 <p>Choose one known distance to convert pixels to millimetres. Calibrate each X-ray separately and use a consistent method across visits.</p>
+<p>Use the coloured dots as a guide for where to click on your X-ray. The yellow line shows the distance used for calibration.</p>
 <div class="calMethods">
 <div data-method="length">
 <strong>Implant length</strong>
+<svg xmlns="http://www.w3.org/2000/svg" class="calDiagram" viewBox="0 0 360 194" role="img" aria-label="Click platform edges 1 and 2, then apex 3. The yellow line joins the calculated midpoint to the apex." fill="#f4f9ff" font-size="16" font-family="Arial, sans-serif">
+<rect width="360" height="194" rx="10" fill="#101f2b"/>
+<path fill="#30414e" d="M0 94L29 82 57 91 90 76 136 94 170 78 201 90 231 77 360 95V194H0Z"/>
+<path fill="#81929f" d="M72 14H108L116 46H64Z"/>
+<path fill="#becbd2" stroke="#e5edf0" stroke-width="2" d="M50 46H130V66L112 151Q109 174 90 174Q71 174 68 151L50 66Z"/>
+<path fill="none" stroke="#6b7a85" stroke-width="5" d="M51 64L129 57M54 77L126 70M57 90L123 83M60 103L120 96M63 116L117 109M66 129L114 122M69 142L111 135M72 155L108 148"/>
+<path stroke="white" stroke-width="2" d="M32 46H148"/>
+<path stroke="#102434" stroke-width="7" d="M90 46V174"/>
+<path stroke="#ffda79" stroke-width="3" d="M90 46V174M84 46H96"/>
+<path stroke="#ccdbe4" fill="none" d="M90 42V10H179L186 21M95 174H186"/>
+<path stroke="#ffda79" fill="none" d="M94 107H186"/>
+<text x="193" y="28">Platform midpoint</text>
+<text fill="#ffda79" x="193" y="103" font-weight="bold">Implant length</text>
+<text x="193" y="124" font-size="14">Along the axis</text>
+<text x="193" y="179">Apex</text>
+<circle cx="50" cy="46" r="6" fill="#25d5bd" stroke="white" stroke-width="2"/><text x="36" y="33" text-anchor="middle" font-weight="bold">1</text>
+<circle cx="130" cy="46" r="6" fill="#25d5bd" stroke="white" stroke-width="2"/><text x="144" y="33" text-anchor="middle" font-weight="bold">2</text><circle cx="90" cy="174" r="6" fill="#25d5bd" stroke="white" stroke-width="2"/><text x="60" y="181" text-anchor="middle" font-weight="bold">3</text>
+</svg>
 <ol><li>Enter the documented length in <b>Length (mm)</b>.</li>
 <li>Mark both platform edges (1 and 2) and the centre of the apex (3). DentAI measures from the platform midpoint to the apex.</li></ol>
 Check that both ends are visible and match the documented length.
 </div>
 <div data-method="diameter">
 <strong>Implant diameter</strong>
+<svg xmlns="http://www.w3.org/2000/svg" class="calDiagram" viewBox="0 0 360 194" role="img" aria-label="Click left and right platform edges 1 and 2. The yellow line marks the platform width." fill="#f4f9ff" font-size="16" font-family="Arial, sans-serif">
+<rect width="360" height="194" rx="10" fill="#101f2b"/>
+<path fill="#30414e" d="M0 94L29 82 57 91 90 76 136 94 170 78 201 90 231 77 360 95V194H0Z"/>
+<path fill="#81929f" d="M72 14H108L116 46H64Z"/>
+<path fill="#becbd2" stroke="#e5edf0" stroke-width="2" d="M50 46H130V66L112 151Q109 174 90 174Q71 174 68 151L50 66Z"/>
+<path fill="none" stroke="#6b7a85" stroke-width="5" d="M51 64L129 57M54 77L126 70M57 90L123 83M60 103L120 96M63 116L117 109M66 129L114 122M69 142L111 135M72 155L108 148"/>
+<path stroke="white" stroke-width="2" d="M32 46H148"/>
+<path stroke="#102434" stroke-width="8" d="M50 46H130"/>
+<path stroke="#ffda79" stroke-width="4" d="M50 46H130"/>
+<path stroke="#ffda79" stroke-dasharray="4 3" d="M137 46H184"/>
+<text fill="#ffda79" x="190" y="51" font-weight="bold">Platform width</text>
+<text x="190" y="91">1   Left edge</text>
+<text x="190" y="119">2   Right edge</text>
+<text x="190" y="157" font-size="14">Use the same level</text>
+<text x="190" y="175" font-size="14">on both sides.</text>
+<circle cx="50" cy="46" r="6" fill="#25d5bd" stroke="white" stroke-width="2"/><text x="36" y="33" text-anchor="middle" font-weight="bold">1</text>
+<circle cx="130" cy="46" r="6" fill="#25d5bd" stroke="white" stroke-width="2"/><text x="144" y="33" text-anchor="middle" font-weight="bold">2</text>
+</svg>
 <ol><li>Enter the known platform width in <b>Diameter (mm)</b>.</li>
 <li>Mark the left and right edges of the same platform (1 and 2). DentAI uses the distance between them.</li></ol>
 Check the platform specification. The implant body may have a different diameter.
 </div>
 <div data-method="grid">
 <strong>Known grid spacing</strong>
+<svg xmlns="http://www.w3.org/2000/svg" class="calDiagram" viewBox="0 0 360 194" role="img" aria-label="Click adjacent intersections A and B on one grid line. The yellow line spans one grid square." fill="#f4f9ff" font-size="16" font-family="Arial, sans-serif">
+<rect width="360" height="194" rx="10" fill="#101f2b"/>
+<path fill="#263a48" stroke="#849ba9" d="M12 17H172V177H12ZM12 57H172M12 97H172M12 137H172M52 17V177M92 17V177M132 17V177"/>
+<path fill="#ffda79" opacity=".17" d="M52 97H92V137H52Z"/>
+<path stroke="#ffda79" stroke-width="4" d="M52 97H92"/>
+<path stroke="#ffda79" fill="none" d="M52 116V125H92V116M92 125H185"/>
+<text x="194" y="39">A   First click (G1)</text>
+<text x="194" y="67">B   Second click (G2)</text>
+<text fill="#ffda79" x="194" y="130" font-weight="bold">One square</text>
+<text x="194" y="155" font-size="14">Follow a grid line.</text>
+<circle cx="52" cy="97" r="6" fill="#ff273a" stroke="white" stroke-width="2"/><text x="52" y="82" text-anchor="middle" font-weight="bold">A</text>
+<circle cx="92" cy="97" r="6" fill="#ff273a" stroke="white" stroke-width="2"/><text x="92" y="82" text-anchor="middle" font-weight="bold">B</text>
+</svg>
 <ol><li>Enter the verified distance between adjacent grid lines in <b>Grid spacing (mm)</b>.</li>
 <li>Choose <b>Mark grid spacing</b>. Click a clear intersection, then the next intersection along the same line, one square away.</li></ol>
 Avoid diagonal clicks. The grid and implant may have different magnification if they lie in different planes.
